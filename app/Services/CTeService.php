@@ -320,8 +320,10 @@ class CTeService{
 		$cte->taginfModal($infModal);
 
 		$rodo = new \stdClass();
-		if($cteEmit->veiculo->rntrc != ""){
-			$rodo->RNTRC = $cteEmit->veiculo->rntrc;
+		$rntrc = trim((string) $cteEmit->veiculo->rntrc);
+		// RNTRC não informado (vazio ou só zeros) é enviado como ISENTO
+		if($rntrc != "" && trim($rntrc, "0") != ""){
+			$rodo->RNTRC = $rntrc;
 		}else{
 			$rodo->RNTRC = "ISENTO";
 		}

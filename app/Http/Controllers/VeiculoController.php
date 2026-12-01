@@ -54,7 +54,7 @@ class VeiculoController extends Controller
     {
         try{
             $request->merge([
-                'rntrc' => $request->rntrc ?? 0,
+                'rntrc' => $request->rntrc ?? '',
                 'taf' => $request->taf ?? 0,
                 'renavam' => $request->renavam ?? '',
                 'numero_registro_estadual' => $request->numero_registro_estadual ?? '',
@@ -99,7 +99,7 @@ class VeiculoController extends Controller
         $item = Veiculo::findOrFail($id);
         try{
             $request->merge([
-                'rntrc' => $request->rntrc ?? 0,
+                'rntrc' => $request->rntrc ?? '',
                 'taf' => $request->taf ?? 0,
                 'renavam' => $request->renavam ?? '',
                 'numero_registro_estadual' => $request->numero_registro_estadual ?? '',

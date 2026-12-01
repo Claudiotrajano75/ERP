@@ -61,9 +61,9 @@
             </div>
 
             <div class="col-md-3 col-6 uf-field">
-                <label class="form-label required" for="rntrc"><i class="ri-file-text-line"></i> RNTRC</label>
-                {!!Form::text('rntrc', '')->required()->id('rntrc')
-                ->attrs(['class' => 'form-control', 'data-mask' => '00000000', 'placeholder' => '00000000'])
+                <label class="form-label" for="rntrc"><i class="ri-file-text-line"></i> RNTRC</label>
+                {!!Form::text('rntrc', '')->id('rntrc')
+                ->attrs(['class' => 'form-control', 'data-mask' => '00000000', 'placeholder' => 'Opcional'])
                 !!}
             </div>
 

@@ -247,7 +247,7 @@
                                 '59' => 'Cf-e SAT',
                                 '65' => 'NFCe',
                                 '99' => 'Outros',
-                                ])->attrs(['class' => 'form-select'])
+                                ])->attrs(['class' => 'form-select'])->required()
                                 ->value(isset($item) ? $item->tpDoc : '') !!}
                             </div>
                             <div class="col-md-3">
@@ -479,11 +479,3 @@
         <i class="ri-save-line"></i> Salvar CTe
     </button>
 </div>
- me-1"></i> Cancelar
-        </a>
-        <button type="submit" class="btn btn-success px-4" id="btn-store" disabled>
-            <i class="ri-save-line align-middle me-1"></i> Salvar
-        </button>
-    </div>
-</div>
-@endisset

@@ -649,3 +649,37 @@ $(document).delegate(".btn-remove-tr-cte", "click", function (e) {
 
 // fim da chave 
 
+
+// Leva o usuário até a aba do primeiro campo obrigatório pendente ao salvar
+function exibirAbaDoCampo($campo) {
+    let $pane = $campo.closest('.tab-pane')
+    while ($pane.length) {
+        let id = $pane.attr('id')
+        let $link = id ? $('a.nav-link[href="#' + id + '"]') : $()
+        if ($link.length && !$link.hasClass('active')) {
+            if (typeof bootstrap !== 'undefined' && bootstrap.Tab) {
+                bootstrap.Tab.getOrCreateInstance($link[0]).show()
+            } else {
+                $link.trigger('click')
+            }
+        }
+        $pane = $pane.parent().closest('.tab-pane')
+    }
+}
+
+$(document).on('click', '#btn-store', function (e) {
+    let form = $(this).closest('form')[0]
+    if (!form) {
+        return
+    }
+    let campoInvalido = form.querySelector(':invalid')
+    if (!campoInvalido) {
+        return
+    }
+
+    e.preventDefault()
+    $(form).find('.is-invalid').removeClass('is-invalid')
+    $(campoInvalido).addClass('is-invalid')
+    exibirAbaDoCampo($(campoInvalido))
+    campoInvalido.reportValidity()
+})

@@ -59,6 +59,7 @@
 
         html {
             scroll-behavior: smooth;
+            overflow-x: hidden;
         }
 
         body {
@@ -67,6 +68,17 @@
             color: var(--skin-text);
             line-height: 1.6;
             -webkit-font-smoothing: antialiased;
+            overflow-x: hidden;
+        }
+
+        .hero-grid > *,
+        .about-grid > *,
+        .contact-wrap > *,
+        .grid-4 > *,
+        .grid-3 > *,
+        .grid-2 > *,
+        .footer-grid > * {
+            min-width: 0;
         }
 
         h1, h2, h3, h4 {
@@ -1032,12 +1044,15 @@
             display: grid;
             grid-template-columns: 1fr 1fr;
             gap: 14px;
+            width: 100%;
+            min-width: 0;
         }
 
         .form-group {
             display: flex;
             flex-direction: column;
             gap: 6px;
+            min-width: 0;
         }
 
         .form-group.full {
@@ -1053,6 +1068,10 @@
         }
 
         .form-control {
+            width: 100%;
+            max-width: 100%;
+            min-width: 0;
+            box-sizing: border-box;
             height: 44px;
             padding: 0 14px;
             border-radius: 10px;
@@ -1194,9 +1213,19 @@
             border-radius: 18px;
             max-width: 500px;
             width: 100%;
+            max-height: 90vh;
+            overflow-y: auto;
             padding: 28px;
             box-shadow: var(--shadow-lg);
             position: relative;
+        }
+
+        .mobile-only-ctas {
+            display: none;
+        }
+
+        .contact-title {
+            font-size: clamp(24px, 3vw, 32px);
         }
 
         .modal-close {
@@ -1219,12 +1248,14 @@
         @media (max-width: 992px) {
             .hero-grid, .about-grid, .contact-wrap {
                 grid-template-columns: 1fr;
+                gap: 32px;
             }
             .grid-4 {
                 grid-template-columns: repeat(2, 1fr);
             }
             .grid-3 {
-                grid-template-columns: repeat(2, 1fr);
+                grid-template-columns: 1fr;
+                gap: 28px;
             }
             .footer-grid {
                 grid-template-columns: repeat(2, 1fr);
@@ -1242,27 +1273,147 @@
                 top: 74px;
                 left: 0;
                 right: 0;
+                max-height: calc(100vh - 74px);
+                overflow-y: auto;
                 background: #fff;
-                padding: 20px 24px;
+                padding: 20px 24px 24px;
                 border-bottom: 1px solid var(--skin-border);
                 box-shadow: var(--shadow-md);
                 align-items: flex-start;
                 gap: 14px;
+                z-index: 99;
+            }
+            .nav-links.mobile-open .mobile-only-ctas {
+                display: flex;
+                flex-direction: column;
+                gap: 10px;
+                width: 100%;
+                padding-top: 10px;
+                border-top: 1px solid var(--skin-border);
+            }
+            .nav-links.mobile-open .mobile-only-ctas .btn {
+                width: 100%;
+            }
+            .access-box {
+                justify-content: center;
+                text-align: center;
+            }
+            .security-seals {
+                justify-content: center;
+            }
+            .access-actions {
+                width: 100%;
             }
         }
 
         @media (max-width: 640px) {
+            .container {
+                padding: 0 16px;
+            }
             .grid-4, .grid-3, .grid-2, .form-grid, .mockup-kpis {
                 grid-template-columns: 1fr;
             }
+            .hero {
+                padding: 40px 0 42px;
+            }
+            .hero-desc {
+                font-size: 15.5px;
+            }
+            .hero-metrics {
+                gap: 16px;
+            }
             .section {
-                padding: 58px 0;
+                padding: 54px 0;
+            }
+            .section-header {
+                margin-bottom: 36px;
             }
             .contact-wrap, .access-box {
-                padding: 26px 20px;
+                padding: 26px 18px;
+            }
+            .access-box h2 {
+                font-size: 24px;
+            }
+            .enterprise-banner {
+                padding: 20px 18px;
+            }
+            .enterprise-banner .btn,
+            .access-actions .btn-white,
+            .contact-wrap .btn-green,
+            .contact-wrap .btn-primary {
+                width: 100%;
+                max-width: 100%;
+                white-space: normal;
+                text-align: center;
+                line-height: 1.3;
+            }
+            .contact-wrap {
+                overflow: hidden;
+            }
+            .mockup-topbar,
+            .mockup-chart-header {
+                flex-wrap: wrap;
+                gap: 8px;
+            }
+            .stat-box {
+                padding: 18px 14px;
+            }
+            .stat-box strong {
+                font-size: 26px;
+            }
+            .footer {
+                padding: 42px 0 24px;
             }
             .footer-grid {
                 grid-template-columns: 1fr;
+                gap: 24px;
+            }
+            .footer-bottom {
+                justify-content: center;
+                text-align: center;
+            }
+            .modal-box {
+                padding: 22px 18px;
+            }
+        }
+
+        @media (max-width: 480px) {
+            .nav-inner {
+                height: 66px;
+                gap: 10px;
+            }
+            .nav-links.mobile-open {
+                top: 66px;
+                max-height: calc(100vh - 66px);
+            }
+            .brand img {
+                height: 36px;
+                max-width: 132px;
+            }
+            .nav-actions {
+                gap: 8px;
+            }
+            .nav-actions .btn-primary {
+                padding: 8px 12px;
+                font-size: 12.5px;
+            }
+            .mobile-toggle {
+                width: 36px;
+                height: 36px;
+            }
+            .hero-ctas .btn-lg {
+                width: 100%;
+            }
+            .mk-row {
+                flex-wrap: wrap;
+                gap: 4px;
+            }
+            .faq-question {
+                padding: 15px 16px;
+                font-size: 14.5px;
+            }
+            .faq-answer {
+                padding: 12px 16px 16px;
             }
         }
     </style>
@@ -1285,6 +1436,18 @@
                 <li><a href="#recursos">Recursos</a></li>
                 <li><a href="#sobre">Sobre</a></li>
                 <li><a href="#contato">Contato</a></li>
+                <li class="mobile-only-ctas">
+                    <a href="#contato" class="btn btn-outline">Solicitar Demonstração</a>
+                    @if(Auth::check())
+                        <a href="{{ route('home') }}" class="btn btn-primary">
+                            <i class="ri-dashboard-line"></i> Ir para o Painel
+                        </a>
+                    @else
+                        <a href="{{ route('login') }}" class="btn btn-primary">
+                            <i class="ri-login-box-line"></i> Entrar no Sistema
+                        </a>
+                    @endif
+                </li>
             </ul>
 
             <div class="nav-actions">
@@ -1975,7 +2138,7 @@
             <div class="contact-wrap">
                 <div>
                     <span class="section-badge"><i class="ri-rocket-2-line"></i> Dê o Próximo Passo</span>
-                    <h2 class="section-title" style="font-size: 32px;">Pronto para transformar a gestão da sua empresa?</h2>
+                    <h2 class="section-title contact-title">Pronto para transformar a gestão da sua empresa?</h2>
                     <p style="font-size: 15px; color: var(--skin-muted); margin-bottom: 24px;">
                         Preencha seus dados para agendar uma demonstração gratuita ou fale diretamente com um consultor especialista pelo WhatsApp.
                     </p>

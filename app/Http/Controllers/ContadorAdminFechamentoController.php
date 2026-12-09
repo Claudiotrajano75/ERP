@@ -12,6 +12,7 @@ use App\Models\EscritorioContabil;
 use App\Models\SpedConfig;
 use App\Utils\EmailUtil;
 use Carbon\Carbon;
+use Illuminate\Support\Facades\DB;
 use ZipArchive;
 
 class ContadorAdminFechamentoController extends Controller
@@ -100,6 +101,42 @@ class ContadorAdminFechamentoController extends Controller
             'escritorio' => EscritorioContabil::where('empresa_id', $empresaId)->first(),
             'sped_configurado' => SpedConfig::where('empresa_id', $empresaId)->exists(),
         ];
+
+        // Resumo Reforma Tributária (IBS / CBS / IS) do período
+        $debNfeRef = DB::table('item_nves')
+            ->join('nves', 'nves.id', '=', 'item_nves.nfe_id')
+            ->where('nves.empresa_id', $empresaId)
+            ->where('nves.tpNF', 1)
+            ->where('nves.estado', 'aprovado')
+            ->whereBetween(DB::raw('DATE(COALESCE(nves.data_emissao, nves.created_at))'), [$dataInicial, $dataFinal])
+            ->selectRaw('COALESCE(SUM(item_nves.valor_ibs),0) as ibs, COALESCE(SUM(item_nves.valor_cbs),0) as cbs, COALESCE(SUM(item_nves.valor_is),0) as is_val')
+            ->first();
+
+        $debNfceRef = DB::table('item_nfces')
+            ->join('nfces', 'nfces.id', '=', 'item_nfces.nfce_id')
+            ->where('nfces.empresa_id', $empresaId)
+            ->where('nfces.estado', 'aprovado')
+            ->whereBetween(DB::raw('DATE(COALESCE(nfces.data_emissao, nfces.created_at))'), [$dataInicial, $dataFinal])
+            ->selectRaw('COALESCE(SUM(item_nfces.valor_ibs),0) as ibs, COALESCE(SUM(item_nfces.valor_cbs),0) as cbs, COALESCE(SUM(item_nfces.valor_is),0) as is_val')
+            ->first();
+
+        $credRef = DB::table('item_nves')
+            ->join('nves', 'nves.id', '=', 'item_nves.nfe_id')
+            ->where('nves.empresa_id', $empresaId)
+            ->where('nves.tpNF', 0)
+            ->where('nves.estado', '!=', 'cancelado')
+            ->where('item_nves.gera_credito_ibscbs', 1)
+            ->whereBetween(DB::raw('DATE(COALESCE(nves.data_emissao, nves.created_at))'), [$dataInicial, $dataFinal])
+            ->selectRaw('COALESCE(SUM(item_nves.valor_ibs),0) as ibs, COALESCE(SUM(item_nves.valor_cbs),0) as cbs')
+            ->first();
+
+        $temCred = $empresa->temDireitoCreditoIbsCbs();
+        $stats['reforma_ibs_debito'] = round((float)$debNfeRef->ibs + (float)$debNfceRef->ibs, 2);
+        $stats['reforma_cbs_debito'] = round((float)$debNfeRef->cbs + (float)$debNfceRef->cbs, 2);
+        $stats['reforma_is_debito'] = round((float)$debNfeRef->is_val + (float)$debNfceRef->is_val, 2);
+        $stats['reforma_ibs_credito'] = $temCred ? round((float)$credRef->ibs, 2) : 0.0;
+        $stats['reforma_cbs_credito'] = $temCred ? round((float)$credRef->cbs, 2) : 0.0;
+        $stats['reforma_tem_credito'] = $temCred;
 
         return view('contador.fechamento', compact('empresa', 'mes', 'ano', 'dataInicial', 'dataFinal', 'stats'));
     }

@@ -968,6 +968,10 @@
                                                     <a href="{{ route('produtopadrao-tributacao.conferencia') }}">Conferência
                                                         Fiscal</a>
                                                 </li>
+                                                <li>
+                                                    <a href="{{ route('apuracao-reforma.index') }}">Apuração IBS/CBS/IS
+                                                        <span class="badge bg-warning text-dark float-end">2027</span></a>
+                                                </li>
                                             @endcan
                                         @endif
 
@@ -2339,6 +2343,18 @@
                                     </li>
                                     <li>
                                         <a href="{{ route('contador-empresa.padrao-tributacao') }}">Padrão de Tributação</a>
+                                    </li>
+                                    <li>
+                                        <a href="{{ route('contador-reforma-vigencias.index') }}">
+                                            <span class="badge bg-warning text-dark float-end">2027</span>
+                                            <span>Vigências Reforma Trib.</span>
+                                        </a>
+                                    </li>
+                                    <li>
+                                        <a href="{{ route('contador-empresa.apuracao-reforma') }}">
+                                            <span class="badge bg-info float-end">IBS/CBS</span>
+                                            <span>Apuração Não Cumulativa</span>
+                                        </a>
                                     </li>
                                 </ul>
                             </div>

@@ -70,7 +70,7 @@ class NFCeController extends Controller
             "razaosocial" => $empresa->nome,
             "siglaUF" => $empresa->cidade->uf,
             "cnpj" => preg_replace('/[^0-9]/', '', $empresa->cpf_cnpj),
-            "schemes" => "PL_009_V4",
+            "schemes" => \App\Services\ReformaTributariaService::SCHEMA_ATUAL,
             "versao" => "4.00",
             "CSC" => isset($documento['csc']) ? $documento['csc'] : $empresa->csc,
             "CSCid" => isset($documento['csc_id']) ? $documento['csc_id'] : $empresa->csc_id
@@ -365,7 +365,7 @@ class NFCeController extends Controller
             "razaosocial" => $empresa->nome,
             "siglaUF" => $empresa->cidade->uf,
             "cnpj" => preg_replace('/[^0-9]/', '', $empresa->cpf_cnpj),
-            "schemes" => "PL_009_V4",
+            "schemes" => \App\Services\ReformaTributariaService::SCHEMA_ATUAL,
             "versao" => "4.00",
             "CSC" => isset($documento['csc']) ? $documento['csc'] : $empresa->csc,
             "CSCid" => isset($documento['csc_id']) ? $documento['csc_id'] : $empresa->csc_id
@@ -405,7 +405,7 @@ class NFCeController extends Controller
                 "razaosocial" => $nfe->emissor_nome,
                 "siglaUF" => $nfe->empresa->cidade->uf,
                 "cnpj" => $cnpj,
-                "schemes" => "PL_009_V4",
+                "schemes" => \App\Services\ReformaTributariaService::SCHEMA_ATUAL,
                 "versao" => "4.00",
             ], $nfe->empresa);
             $consulta = $nfce_service->consultar($nfe);
@@ -437,7 +437,7 @@ class NFCeController extends Controller
                 "razaosocial" => $nfe->emissor_nome,
                 "siglaUF" => $nfe->empresa->cidade->uf,
                 "cnpj" => $cnpj,
-                "schemes" => "PL_009_V4",
+                "schemes" => \App\Services\ReformaTributariaService::SCHEMA_ATUAL,
                 "versao" => "4.00",
             ], $nfe->empresa);
             $doc = $nfce_service->cancelar($nfe, $request->motivo);
@@ -488,7 +488,7 @@ class NFCeController extends Controller
                 "razaosocial" => $empresa->nome,
                 "siglaUF" => $empresa->cidade->uf,
                 "cnpj" => preg_replace('/[^0-9]/', '', $empresa->cpf_cnpj),
-                "schemes" => "PL_009_V4",
+                "schemes" => \App\Services\ReformaTributariaService::SCHEMA_ATUAL,
                 "versao" => "4.00",
             ], $empresa);
             $consulta = $nfe_service->inutilizar($item);

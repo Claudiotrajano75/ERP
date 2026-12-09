@@ -147,6 +147,12 @@ class PadraoTributacaoConferenciaController extends Controller
                 'p.perc_ibs as prod_perc_ibs',
                 'p.perc_cbs as prod_perc_cbs',
                 'p.perc_red_bc as prod_perc_red_bc',
+                'p.cst_ibscbs as prod_cst_ibscbs',
+                'p.c_class_trib as prod_c_class_trib',
+                'p.perc_red_ibs as prod_perc_red_ibs',
+                'p.perc_red_cbs as prod_perc_red_cbs',
+                'p.incide_is as prod_incide_is',
+                'p.perc_is as prod_perc_is',
 
                 // Dados fiscais do padrão
                 'pt.id as padrao_id_ref',
@@ -167,6 +173,12 @@ class PadraoTributacaoConferenciaController extends Controller
                 'pt.perc_ibs as padrao_perc_ibs',
                 'pt.perc_cbs as padrao_perc_cbs',
                 'pt.perc_red_bc as padrao_perc_red_bc',
+                'pt.cst_ibscbs as padrao_cst_ibscbs',
+                'pt.c_class_trib as padrao_c_class_trib',
+                'pt.perc_red_ibs as padrao_perc_red_ibs',
+                'pt.perc_red_cbs as padrao_perc_red_cbs',
+                'pt.incide_is as padrao_incide_is',
+                'pt.perc_is as padrao_perc_is',
             ]);
 
         // ── Filtros SQL ──────────────────────────────────────────────────────────
@@ -443,6 +455,31 @@ class PadraoTributacaoConferenciaController extends Controller
         if (isset($prod->prod_perc_cbs) && isset($padrao->perc_cbs) && round((float)$prod->prod_perc_cbs, 2) !== round((float)$padrao->perc_cbs, 2)) {
             $divergencias[] = "% CBS: " . number_format((float)$prod->prod_perc_cbs, 2, ',', '.') . "% (Padrão: " . number_format((float)$padrao->perc_cbs, 2, ',', '.') . "%)";
             $campos['perc_cbs'] = true;
+        }
+
+        // 16. Classificação Reforma Tributária 2027 (CST IBS/CBS, cClassTrib, Reduções e IS)
+        if (!empty($padrao->cst_ibscbs) && (string)($prod->prod_cst_ibscbs ?? '') !== (string)$padrao->cst_ibscbs) {
+            $divergencias[] = "CST IBS/CBS: " . (($prod->prod_cst_ibscbs ?? '') ?: 'Vazio') . " (Padrão: {$padrao->cst_ibscbs})";
+            $campos['cst_ibscbs'] = true;
+        }
+        if (!empty($padrao->c_class_trib) && (string)($prod->prod_c_class_trib ?? '') !== (string)$padrao->c_class_trib) {
+            $divergencias[] = "cClassTrib: " . (($prod->prod_c_class_trib ?? '') ?: 'Vazio') . " (Padrão: {$padrao->c_class_trib})";
+            $campos['c_class_trib'] = true;
+        }
+        if (isset($padrao->perc_red_ibs) && round((float)($prod->prod_perc_red_ibs ?? 0), 2) !== round((float)$padrao->perc_red_ibs, 2)) {
+            $divergencias[] = "% Red. IBS: " . number_format((float)($prod->prod_perc_red_ibs ?? 0), 2, ',', '.') . "% (Padrão: " . number_format((float)$padrao->perc_red_ibs, 2, ',', '.') . "%)";
+            $campos['perc_red_ibs'] = true;
+        }
+        if (isset($padrao->perc_red_cbs) && round((float)($prod->prod_perc_red_cbs ?? 0), 2) !== round((float)$padrao->perc_red_cbs, 2)) {
+            $divergencias[] = "% Red. CBS: " . number_format((float)($prod->prod_perc_red_cbs ?? 0), 2, ',', '.') . "% (Padrão: " . number_format((float)$padrao->perc_red_cbs, 2, ',', '.') . "%)";
+            $campos['perc_red_cbs'] = true;
+        }
+        if ((int)($prod->prod_incide_is ?? 0) !== (int)($padrao->incide_is ?? 0)) {
+            $divergencias[] = "Incide IS: " . ((int)($prod->prod_incide_is ?? 0) ? 'Sim' : 'Não') . " (Padrão: " . ((int)($padrao->incide_is ?? 0) ? 'Sim' : 'Não') . ")";
+            $campos['incide_is'] = true;
+        } elseif ((int)($padrao->incide_is ?? 0) === 1 && round((float)($prod->prod_perc_is ?? 0), 2) !== round((float)($padrao->perc_is ?? 0), 2)) {
+            $divergencias[] = "% IS: " . number_format((float)($prod->prod_perc_is ?? 0), 2, ',', '.') . "% (Padrão: " . number_format((float)($padrao->perc_is ?? 0), 2, ',', '.') . "%)";
+            $campos['perc_is'] = true;
         }
 
         $isDivergente = count($divergencias) > 0;

@@ -639,7 +639,7 @@
                         </div>
                         <div class="feature-info">
                             <h4>Fiscal & SPED</h4>
-                            <p>NF-e, NFC-e, MDF-e e CT-e</p>
+                            <p>NF-e, NFC-e, NFS-e, MDF-e, CT-e</p>
                         </div>
                     </div>
                 </div>

@@ -819,6 +819,40 @@ class CompraController extends Controller
             $prod->cst_ipi = $cst_ipi;
             $prod->codigo_beneficio_fiscal = '';
 
+            // Reforma Tributária (NT 2025.002): captura créditos de IBS, CBS e IS do XML de entrada
+            $prod->cst_ibscbs = null;
+            $prod->c_class_trib = null;
+            $prod->vbc_ibscbs = 0;
+            $prod->perc_ibs = 0;
+            $prod->valor_ibs = 0;
+            $prod->perc_cbs = 0;
+            $prod->valor_cbs = 0;
+            $prod->cst_is = null;
+            $prod->c_class_trib_is = null;
+            $prod->perc_is = 0;
+            $prod->valor_is = 0;
+
+            if (isset($item->imposto->IBSCBS)) {
+                $ibsNode = $item->imposto->IBSCBS;
+                $prod->cst_ibscbs = (string) ($ibsNode->CST ?? '');
+                $prod->c_class_trib = (string) ($ibsNode->cClassTrib ?? '');
+                if (isset($ibsNode->gIBSCBS)) {
+                    $g = $ibsNode->gIBSCBS;
+                    $prod->vbc_ibscbs = (float) ($g->vBC ?? 0);
+                    $prod->perc_ibs = (float) ($g->gIBSUF->pIBSUF ?? 0) + (float) ($g->gIBSMun->pIBSMun ?? 0);
+                    $prod->valor_ibs = (float) ($g->vIBS ?? ((float) ($g->gIBSUF->vIBSUF ?? 0) + (float) ($g->gIBSMun->vIBSMun ?? 0)));
+                    $prod->perc_cbs = (float) ($g->gCBS->pCBS ?? 0);
+                    $prod->valor_cbs = (float) ($g->gCBS->vCBS ?? 0);
+                }
+            }
+            if (isset($item->imposto->IS)) {
+                $isNode = $item->imposto->IS;
+                $prod->cst_is = (string) ($isNode->CSTIS ?? '');
+                $prod->c_class_trib_is = (string) ($isNode->cClassTribIS ?? '');
+                $prod->perc_is = (float) ($isNode->pIS ?? 0);
+                $prod->valor_is = (float) ($isNode->vIS ?? 0);
+            }
+
             array_push($itens, $prod);
         }
 
@@ -1037,6 +1071,18 @@ class CompraController extends Controller
                         'perc_pis' => __convert_value_bd($request->perc_pis[$i]),
                         'perc_cofins' => __convert_value_bd($request->perc_cofins[$i]),
                         'perc_ipi' => __convert_value_bd($request->perc_ipi[$i]),
+                        'perc_ibs' => isset($request->perc_ibs[$i]) ? __convert_value_bd($request->perc_ibs[$i]) : ($product->perc_ibs ?? 0),
+                        'perc_cbs' => isset($request->perc_cbs[$i]) ? __convert_value_bd($request->perc_cbs[$i]) : ($product->perc_cbs ?? 0),
+                        'cst_ibscbs' => $request->cst_ibscbs[$i] ?? $product->cst_ibscbs,
+                        'c_class_trib' => $request->c_class_trib[$i] ?? $product->c_class_trib,
+                        'vbc_ibscbs' => isset($request->vbc_ibscbs[$i]) ? __convert_value_bd($request->vbc_ibscbs[$i]) : 0,
+                        'valor_ibs' => isset($request->valor_ibs[$i]) ? __convert_value_bd($request->valor_ibs[$i]) : 0,
+                        'valor_cbs' => isset($request->valor_cbs[$i]) ? __convert_value_bd($request->valor_cbs[$i]) : 0,
+                        'cst_is' => $request->cst_is[$i] ?? $product->cst_is,
+                        'c_class_trib_is' => $request->c_class_trib_is[$i] ?? $product->c_class_trib_is,
+                        'perc_is' => isset($request->perc_is[$i]) ? __convert_value_bd($request->perc_is[$i]) : ($product->perc_is ?? 0),
+                        'valor_is' => isset($request->valor_is[$i]) ? __convert_value_bd($request->valor_is[$i]) : 0,
+                        'gera_credito_ibscbs' => isset($request->gera_credito_ibscbs[$i]) ? (int) $request->gera_credito_ibscbs[$i] : 1,
                         'cst_csosn' => $request->cst_csosn[$i],
                         'cst_pis' => $request->cst_pis[$i],
                         'cst_cofins' => $request->cst_cofins[$i],

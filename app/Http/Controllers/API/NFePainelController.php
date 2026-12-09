@@ -10,6 +10,7 @@ use App\Models\Caixa;
 use App\Models\EmailConfig;
 use App\Models\Inutilizacao;
 use App\Services\NFeService;
+use App\Services\ReformaTributariaService;
 use NFePHP\DA\NFe\Danfe;
 use App\Models\Contigencia;
 use App\Utils\EmailUtil;
@@ -60,13 +61,20 @@ class NFePainelController extends Controller
             return response()->json("Certificado não encontrado para este emitente", 401);
         }
 
+        // Validação pré-envio (NCM, CFOP, Reforma Tributária IBS/CBS/IS)
+        $reforma = new ReformaTributariaService();
+        $validacao = $reforma->validarDocumento($nfe, $empresa, $nfe->data_emissao_retroativa ?: null);
+        if (!$validacao['valido']) {
+            return response()->json("Validação fiscal pré-envio:\n" . implode("\n", $validacao['erros']), 403);
+        }
+
         $nfe_service = new NFeService([
             "atualizacao" => date('Y-m-d h:i:s'),
             "tpAmb" => (int)$nfe->ambiente,
             "razaosocial" => $empresa->nome,
             "siglaUF" => $empresa->cidade->uf,
             "cnpj" => preg_replace('/[^0-9]/', '', $empresa->cpf_cnpj),
-            "schemes" => "PL_010",
+            "schemes" => ReformaTributariaService::SCHEMA_ATUAL,
             "versao" => "4.00",
         ], $empresa);
 

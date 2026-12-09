@@ -254,6 +254,15 @@ Route::middleware(['authh', 'validaEmpresa'])->group(function () {
     Route::get('contador-empresa-fechamento', 'ContadorAdminFechamentoController@index')->name('contador-empresa.fechamento');
     Route::get('contador-empresa-fechamento-zip', 'ContadorAdminFechamentoController@downloadZip')->name('contador-empresa.fechamento-zip');
     Route::post('contador-empresa-fechamento-email', 'ContadorAdminFechamentoController@enviarEmail')->name('contador-empresa.fechamento-email');
+
+    // Vigências Reforma Tributária (IBS/CBS/IS 2026-2027+) — Módulo Contador
+    Route::get('contador-reforma-vigencias', 'ReformaTributariaVigenciaController@index')->name('contador-reforma-vigencias.index');
+    Route::get('contador-reforma-vigencias/create', 'ReformaTributariaVigenciaController@create')->name('contador-reforma-vigencias.create');
+    Route::post('contador-reforma-vigencias', 'ReformaTributariaVigenciaController@store')->name('contador-reforma-vigencias.store');
+    Route::get('contador-reforma-vigencias/{id}/edit', 'ReformaTributariaVigenciaController@edit')->name('contador-reforma-vigencias.edit');
+    Route::put('contador-reforma-vigencias/{id}', 'ReformaTributariaVigenciaController@update')->name('contador-reforma-vigencias.update');
+    Route::get('contador-empresa-apuracao-reforma', 'ApuracaoReformaController@index')->name('contador-empresa.apuracao-reforma');
+    Route::get('apuracao-reforma-tributaria', 'ApuracaoReformaController@index')->name('apuracao-reforma.index');
     // rotas do contador fim
 
     Route::get('nfe/imprimir/{id}', 'NfeController@imprimir')->name('nfe.imprimir');

@@ -427,6 +427,13 @@ class ContadorAdminController extends Controller
         try {
             $dados = $request->all();
             $dados['empresa_id'] = $empresaSelecionada;
+            $dados['perc_ibs'] = isset($dados['perc_ibs']) ? __convert_value_bd($dados['perc_ibs']) : 0;
+            $dados['perc_cbs'] = isset($dados['perc_cbs']) ? __convert_value_bd($dados['perc_cbs']) : 0;
+            $dados['perc_red_ibs'] = isset($dados['perc_red_ibs']) ? __convert_value_bd($dados['perc_red_ibs']) : 0;
+            $dados['perc_red_cbs'] = isset($dados['perc_red_cbs']) ? __convert_value_bd($dados['perc_red_cbs']) : 0;
+            $dados['perc_is'] = isset($dados['perc_is']) ? __convert_value_bd($dados['perc_is']) : 0;
+            $dados['incide_is'] = !empty($dados['incide_is']) ? 1 : 0;
+            $dados['concorre_zfm'] = !empty($dados['concorre_zfm']) ? 1 : 0;
 
             PadraoTributacaoProduto::create($dados);
             __createLog($empresaSelecionada, 'Padrão de Tributação', 'cadastrar', $request->descricao);
@@ -469,6 +476,13 @@ class ContadorAdminController extends Controller
         try {
             $dados = $request->all();
             $dados['empresa_id'] = $empresaSelecionada;
+            $dados['perc_ibs'] = isset($dados['perc_ibs']) ? __convert_value_bd($dados['perc_ibs']) : 0;
+            $dados['perc_cbs'] = isset($dados['perc_cbs']) ? __convert_value_bd($dados['perc_cbs']) : 0;
+            $dados['perc_red_ibs'] = isset($dados['perc_red_ibs']) ? __convert_value_bd($dados['perc_red_ibs']) : 0;
+            $dados['perc_red_cbs'] = isset($dados['perc_red_cbs']) ? __convert_value_bd($dados['perc_red_cbs']) : 0;
+            $dados['perc_is'] = isset($dados['perc_is']) ? __convert_value_bd($dados['perc_is']) : 0;
+            $dados['incide_is'] = !empty($dados['incide_is']) ? 1 : 0;
+            $dados['concorre_zfm'] = !empty($dados['concorre_zfm']) ? 1 : 0;
 
             $item->fill($dados)->save();
             __createLog($empresaSelecionada, 'Padrão de Tributação', 'editar', $request->descricao);
@@ -545,10 +559,19 @@ class ContadorAdminController extends Controller
         try {
             $cont = 0;
             if($request->produto_check && is_array($request->produto_check)){
+                $dadosLote = $request->all();
+                $dadosLote['perc_ibs'] = isset($dadosLote['perc_ibs']) ? __convert_value_bd($dadosLote['perc_ibs']) : 0;
+                $dadosLote['perc_cbs'] = isset($dadosLote['perc_cbs']) ? __convert_value_bd($dadosLote['perc_cbs']) : 0;
+                $dadosLote['perc_red_ibs'] = isset($dadosLote['perc_red_ibs']) ? __convert_value_bd($dadosLote['perc_red_ibs']) : 0;
+                $dadosLote['perc_red_cbs'] = isset($dadosLote['perc_red_cbs']) ? __convert_value_bd($dadosLote['perc_red_cbs']) : 0;
+                $dadosLote['perc_is'] = isset($dadosLote['perc_is']) ? __convert_value_bd($dadosLote['perc_is']) : 0;
+                $dadosLote['incide_is'] = !empty($dadosLote['incide_is']) ? 1 : 0;
+                $dadosLote['concorre_zfm'] = !empty($dadosLote['concorre_zfm']) ? 1 : 0;
+
                 foreach($request->produto_check as $prodId){
                     $produto = Produto::where('empresa_id', $empresaSelecionada)->find($prodId);
                     if($produto != null){
-                        $produto->fill($request->all())->save();
+                        $produto->fill($dadosLote)->save();
                         $cont++;
                     }
                 }

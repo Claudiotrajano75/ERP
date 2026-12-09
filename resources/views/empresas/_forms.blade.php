@@ -188,10 +188,17 @@
     </div>
 
     <div class="col-md-4 uf-field">
-        {!!Form::select('tributacao', 'Regime Tributário', App\Models\Empresa::tiposTributacao())
+        {!!Form::select('tributacao', 'Regime Tributário (CRT)', App\Models\Empresa::tiposTributacao())
         ->attrs(['class' => 'form-select', 'id' => 'inp-tributacao'])
         ->required()
         !!}
+    </div>
+
+    <div class="col-md-4 uf-field">
+        {!!Form::select('regime_apuracao', 'Enquadramento / Apuração', ['' => 'Automático pelo CRT'] + App\Models\Empresa::regimesApuracao())
+        ->attrs(['class' => 'form-select', 'id' => 'inp-regime_apuracao'])
+        !!}
+        <small class="text-muted d-block mt-1 fs-11">Diferencia Lucro Presumido vs. Lucro Real (créditos IBS/CBS)</small>
     </div>
 
     <div class="col-md-4 uf-field">

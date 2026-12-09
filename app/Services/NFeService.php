@@ -61,8 +61,15 @@ class NFeService{
 		return $active;
 	}
 
-	public function gerarXml($item){
-		$this->nfe = new Make($this->config['schemes'] ?? null);
+	public function gerarXml($item, ?string $dataEmissaoSimulada = null){
+		$reforma = new ReformaTributariaService();
+		$dataEmissaoRef = $dataEmissaoSimulada
+			?: ($item->data_emissao_retroativa ?: date('Y-m-d'));
+		$extinguirPisCofins = $reforma->deveExtinguirPisCofins($dataEmissaoRef);
+		$gerouAlgumIBSCBS = false;
+		$gerouAlgumIS = false;
+
+		$this->nfe = new Make($this->config['schemes'] ?? ReformaTributariaService::SCHEMA_ATUAL);
 		$nfe = $this->nfe;
 		$stdInNFe = new \stdClass();
 		$stdInNFe->versao = '4.00';
@@ -97,12 +104,16 @@ class NFeService{
 		}
 
 		$stdIde->nNF = $item->numero; 
-		$stdIde->dhEmi = date("Y-m-d\TH:i:sP");
-		if($item->data_emissao_retroativa){
+		$stdIde->dhEmi = $dataEmissaoSimulada
+			? date('Y-m-d', strtotime($dataEmissaoSimulada)) . date('\TH:i:sP')
+			: date("Y-m-d\TH:i:sP");
+		if(!$dataEmissaoSimulada && $item->data_emissao_retroativa){
 			$stdIde->dhEmi = $item->data_emissao_retroativa.date("\TH:i:sP");
 		}
-		$stdIde->dhSaiEnt = date("Y-m-d\TH:i:sP");
-		if($item->data_emissao_saida){
+		$stdIde->dhSaiEnt = $dataEmissaoSimulada
+			? date('Y-m-d', strtotime($dataEmissaoSimulada)) . date('\TH:i:sP')
+			: date("Y-m-d\TH:i:sP");
+		if(!$dataEmissaoSimulada && $item->data_emissao_saida){
 			$stdIde->dhSaiEnt = $item->data_emissao_saida.date("\TH:i:sP");
 		}
 		$stdIde->tpNF = $item->tpNF;
@@ -213,6 +224,8 @@ class NFeService{
 		$somaDesconto = 0;
 		$somaAcrescimo = 0;
 		$somaIpi = 0;
+		$somaPIS = 0;
+		$somaCOFINS = 0;
 		$totalItens = sizeof($item->itens);
 		$VBC = 0;
 		$obsIbpt = "";
@@ -220,6 +233,7 @@ class NFeService{
 		$somaEstadual = 0;
 		$somaMunicipal = 0;
 		$somaVICMSST = 0;
+		$somaICMSDeson = 0;
 		$somaApCredito = 0;
 
 		foreach ($item->itens as $itemCont => $i) {
@@ -536,10 +550,17 @@ class NFeService{
 				}
 				
 				if($i->cst_csosn == '60'){
-					$stdICMS->vBCSTRet = 0.00;
-					$stdICMS->vICMSSTRet = 0.00;
+					$stdICMS->vBCSTRet = $this->format($i->v_bc_st_ret ?: ($i->vBCSTRet ?? 0));
+					$stdICMS->pST = $this->format($i->p_st ?: ($i->pST ?? 0), 4);
+					$stdICMS->vICMSSTRet = $this->format($i->v_icms_st_ret ?: 0);
 					$stdICMS->vBCSTDest = 0.00;
 					$stdICMS->vICMSSTDest = 0.00;
+				}
+
+				if (!empty($i->v_icms_deson) && (float)$i->v_icms_deson > 0) {
+					$stdICMS->vICMSDeson = $this->format($i->v_icms_deson);
+					$stdICMS->motDesICMS = $i->mot_des_icms ?: '9';
+					$somaICMSDeson += (float)$i->v_icms_deson;
 				}
 
 				if($i->cst_csosn == '60'){
@@ -549,8 +570,7 @@ class NFeService{
 				}
 			} // fim tag icms
 
-			//PIS
-
+			//PIS (extinto em 2027+ pela CBS)
 			$vbcPis = $stdICMS->vBC;
 			if($emitente->exclusao_icms_pis_cofins){
 				$vbcPis -= $stdICMS->vICMS;
@@ -568,19 +588,27 @@ class NFeService{
 			}
 			$stdPIS = new \stdClass();
 			$stdPIS->item = $itemCont;
-			$stdPIS->CST = $i->cst_pis;
-			$stdPIS->vBC = $this->format($i->perc_pis) > 0 ? $vbcPis : 0.00;
-			$stdPIS->pPIS = $this->format($i->perc_pis);
-			$stdPIS->vPIS = $this->format($vbcPis * ($i->perc_pis / 100));
+			if ($extinguirPisCofins) {
+				$stdPIS->CST = in_array((string)$i->cst_pis, ['01', '02', '03'], true) ? '49' : ($i->cst_pis ?: '49');
+				$stdPIS->vBC = 0.00;
+				$stdPIS->pPIS = 0.00;
+				$stdPIS->vPIS = 0.00;
+			} else {
+				$stdPIS->CST = $i->cst_pis;
+				$stdPIS->vBC = $this->format($i->perc_pis) > 0 ? $vbcPis : 0.00;
+				$stdPIS->pPIS = $this->format($i->perc_pis);
+				$stdPIS->vPIS = $this->format($vbcPis * ($i->perc_pis / 100));
+				$somaPIS += (float) $stdPIS->vPIS;
+			}
 			$PIS = $nfe->tagPIS($stdPIS);
 
-			//COFINS
+			//COFINS (extinta em 2027+ pela CBS)
 			$vbcCofins = $stdICMS->vBC;
 			if($emitente->exclusao_icms_pis_cofins){
 				$vbcCofins -= $stdICMS->vICMS;
 			}
 
-			if($i->vbc_pis > 0){
+			if($i->vbc_cofins > 0){
 				$vbcCofins = $i->vbc_cofins;
 			}
 			if($item->natureza->perc_cofins){
@@ -591,12 +619,21 @@ class NFeService{
 			}
 			$stdCOFINS = new \stdClass();
 			$stdCOFINS->item = $itemCont;
-			$stdCOFINS->CST = $i->cst_cofins;
-			$stdCOFINS->vBC = $this->format($i->perc_cofins) > 0 ? $vbcCofins : 0.00;
-			$stdCOFINS->pCOFINS = $this->format($i->perc_cofins);
-			$stdCOFINS->vCOFINS = $this->format($vbcCofins * ($i->perc_cofins / 100));
+			if ($extinguirPisCofins) {
+				$stdCOFINS->CST = in_array((string)$i->cst_cofins, ['01', '02', '03'], true) ? '49' : ($i->cst_cofins ?: '49');
+				$stdCOFINS->vBC = 0.00;
+				$stdCOFINS->pCOFINS = 0.00;
+				$stdCOFINS->vCOFINS = 0.00;
+			} else {
+				$stdCOFINS->CST = $i->cst_cofins;
+				$stdCOFINS->vBC = $this->format($i->perc_cofins) > 0 ? $vbcCofins : 0.00;
+				$stdCOFINS->pCOFINS = $this->format($i->perc_cofins);
+				$stdCOFINS->vCOFINS = $this->format($vbcCofins * ($i->perc_cofins / 100));
+				$somaCOFINS += (float) $stdCOFINS->vCOFINS;
+			}
 			$COFINS = $nfe->tagCOFINS($stdCOFINS);
 
+			// IPI (em 2027+ zerado, salvo exceção Zona Franca de Manaus)
 			$vbcIpi = $stdProd->vProd;
 			if($i->vbc_ipi > 0){
 				$vbcIpi = $i->vbc_ipi;
@@ -614,6 +651,7 @@ class NFeService{
 			if($item->natureza->cst_ipi){
 				$i->cst_ipi = $item->natureza->cst_ipi;
 			}
+			$zerarIpiItem = $reforma->deveZerarIpi($i, $dataEmissaoRef);
 			$std = new \stdClass(); //IPI
 			$std->item = $itemCont;
 			$std->clEnq = null;
@@ -621,54 +659,60 @@ class NFeService{
 			$std->cSelo = null;
 			$std->qSelo = null;
 			$std->cEnq = $i->cEnq;
-			$std->CST = $i->cst_ipi;
-			$std->vBC = $this->format($i->perc_ipi) > 0 ? $vbcIpi : 0.00;
-			$std->pIPI = $this->format($i->perc_ipi);
-			$somaIpi += $std->vIPI = $stdProd->vProd * $this->format(($i->perc_ipi / 100));
+			if ($zerarIpiItem) {
+				$std->CST = in_array((string)$i->cst_ipi, ['50', '00'], true) ? '53' : ($i->cst_ipi ?: '53');
+				$std->vBC = 0.00;
+				$std->pIPI = 0.00;
+				$std->vIPI = 0.00;
+			} else {
+				$std->CST = $i->cst_ipi;
+				$std->vBC = $this->format($i->perc_ipi) > 0 ? $vbcIpi : 0.00;
+				$std->pIPI = $this->format($i->perc_ipi);
+				$std->vIPI = $this->format($vbcIpi * ($i->perc_ipi / 100));
+				$somaIpi += (float) $std->vIPI;
+			}
 			$std->qUnid = null;
 			$std->vUnid = null;
 
 			$IPI = $nfe->tagIPI($std);
 
-            // IBS e CBS (Reforma Tributária 2026)
-            $crt = $stdEmit->CRT;
-            // CRT 1 (Simples) e 4 (MEI) são dispensados de informar IBS/CBS em 2026.
-            // CRT 2 e 3 (Regime Normal/Sublimite) devem informar as alíquotas teste.
-            $isExemptIBSCBS = ($crt == 1 || $crt == 4);
+			// IBS, CBS e Imposto Seletivo (Reforma Tributária — LC 214/2025 / NT 2025.002)
+			$calcReforma = $reforma->calcularItem(
+				$i,
+				$item->natureza,
+				(float) $stdProd->vProd,
+				(float) ($stdProd->vDesc ?? 0),
+				(float) ($stdProd->vFrete ?? 0),
+				(float) ($stdProd->vOutro ?? 0),
+				$dataEmissaoRef,
+				(int) $stdEmit->CRT,
+				$emitente
+			);
 
-            if (!$isExemptIBSCBS) {
-                $stdIBSCBS = new \stdClass();
-                $stdIBSCBS->item = $itemCont;
-                $stdIBSCBS->CST = '000'; // Tributação integral
-                $stdIBSCBS->cClassTrib = '000001'; 
-                $stdIBSCBS->vBC = $stdProd->vProd;
+			if ($calcReforma['gerar_ibscbs']) {
+				$isDevolucao = ((int) $item->finNFe === 4);
+				$stdIBSCBS = $reforma->montarStdTagIBSCBS($itemCont, $calcReforma, $isDevolucao);
+				$nfe->tagIBSCBS($stdIBSCBS);
+				$gerouAlgumIBSCBS = true;
+			}
 
-                if($item->natureza->perc_ibs){
-                    $i->perc_ibs = $item->natureza->perc_ibs;
-                }
-                if($item->natureza->perc_cbs){
-                    $i->perc_cbs = $item->natureza->perc_cbs;
-                }
+			if ($calcReforma['gerar_is']) {
+				$stdIS = $reforma->montarStdTagIS($itemCont, $calcReforma, $i);
+				$nfe->tagIS($stdIS);
+				$gerouAlgumIS = true;
+			}
 
-                // Alíquotas de teste 2026: padrão 0.1% IBS / 0.9% CBS
-                $percIbs = $i->perc_ibs ?? 0.1; 
-                $percCbs = $i->perc_cbs ?? 0.9;
-
-                $stdIBSCBS->gIBSUF_pIBSUF = $this->format($percIbs, 4);
-                $stdIBSCBS->gIBSUF_vIBSUF = $this->format($stdIBSCBS->vBC * ($percIbs / 100));
-                
-                $stdIBSCBS->gIBSMun_pIBSMun = $this->format(0, 4);
-                $stdIBSCBS->gIBSMun_vIBSMun = $this->format(0, 2);
-                
-                $stdIBSCBS->vIBS = $this->format($stdIBSCBS->gIBSUF_vIBSUF + $stdIBSCBS->gIBSMun_vIBSMun);
-
-                // CBS
-                $stdIBSCBS->gCBS_pCBS = $this->format($percCbs, 4);
-                $stdIBSCBS->gCBS_vCBS = $this->format($stdProd->vProd * ($percCbs / 100));
-                $stdIBSCBS->vCBS = $stdIBSCBS->gCBS_vCBS;
-                
-                $nfe->tagIBSCBS($stdIBSCBS);
-            }
+			// Persiste valores calculados no item para relatórios e apuração não cumulativa
+			if (!empty($i->id) && !$dataEmissaoSimulada) {
+				$i->update([
+					'cst_ibscbs' => $calcReforma['gerar_ibscbs'] ? $calcReforma['cst_ibscbs'] : $i->cst_ibscbs,
+					'c_class_trib' => $calcReforma['gerar_ibscbs'] ? $calcReforma['c_class_trib'] : $i->c_class_trib,
+					'vbc_ibscbs' => $calcReforma['gerar_ibscbs'] ? $calcReforma['vBC'] : 0,
+					'valor_ibs' => $calcReforma['gerar_ibscbs'] ? $calcReforma['vIBS'] : 0,
+					'valor_cbs' => $calcReforma['gerar_ibscbs'] ? $calcReforma['vCBS'] : 0,
+					'valor_is' => $calcReforma['gerar_is'] ? $calcReforma['vIS'] : 0,
+				]);
+			}
 
 			if(strlen($i->produto->codigo_anp) > 2){
 				$stdComb = new \stdClass();
@@ -748,7 +792,7 @@ class NFeService{
 		$stdICMSTot = new \stdClass();
 		$stdICMSTot->vBC = $this->format($VBC);
 		$stdICMSTot->vICMS = $this->format($somaICMS);
-		$stdICMSTot->vICMSDeson = 0.00;
+		$stdICMSTot->vICMSDeson = $this->format($somaICMSDeson);
 		$stdICMSTot->vBCST = 0.00;
 		$stdICMSTot->vST = $this->format($somaVICMSST);
 		$stdICMSTot->vProd = $this->format($somaProdutos);
@@ -757,16 +801,21 @@ class NFeService{
 		$stdICMSTot->vDesc = $this->format($item->desconto);
 		$stdICMSTot->vII = 0.00;
 		$stdICMSTot->vIPI = $this->format($somaIpi);
-		$stdICMSTot->vPIS = 0.00;
-		$stdICMSTot->vCOFINS = 0.00;
+		$stdICMSTot->vPIS = $this->format($somaPIS);
+		$stdICMSTot->vCOFINS = $this->format($somaCOFINS);
 		$stdICMSTot->vOutro = $this->format($item->acrescimo ?? 0);
 
 		$stdICMSTot->vNF = $this->format($somaProdutos - $item->desconto + $item->valor_frete + ($item->acrescimo ?? 0) + $somaVICMSST + $somaIpi);
 		$stdICMSTot->vTotTrib = 0.00;
 		$ICMSTot = $nfe->tagICMSTot($stdICMSTot);
 
-        // Totalizador IBS/CBS (Grupo W03) - Obrigatório NT 2025.002
-        $nfe->tagIBSCBSTot(new \stdClass());
+		// Totalizadores Reforma Tributária (NT 2025.002) — gerados apenas quando há tributação nos itens
+		if ($gerouAlgumIS) {
+			$nfe->tagISTot(new \stdClass());
+		}
+		if ($gerouAlgumIBSCBS) {
+			$nfe->tagIBSCBSTot(new \stdClass());
+		}
 
 		$stdTransp = new \stdClass();
 		$stdTransp->modFrete = $item->tipo != null ? $item->tipo : 9;

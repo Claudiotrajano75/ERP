@@ -64,10 +64,18 @@ class NFCeService
 		return $active;
 	}
 
-	public function gerarXml($item)
+	public function gerarXml($item, ?string $dataEmissaoSimulada = null)
 	{
+		$reforma = new ReformaTributariaService();
+		$dataEmissaoRef = $dataEmissaoSimulada ?: date('Y-m-d');
+		$dhEmissao = $dataEmissaoSimulada
+			? date('Y-m-d', strtotime($dataEmissaoSimulada)) . date('\TH:i:sP')
+			: date("Y-m-d\TH:i:sP");
+		$extinguirPisCofins = $reforma->deveExtinguirPisCofins($dataEmissaoRef);
+		$gerouAlgumIBSCBS = false;
+		$gerouAlgumIS = false;
 
-		$this->nfe = new Make($this->config['schemes'] ?? null);
+		$this->nfe = new Make($this->config['schemes'] ?? ReformaTributariaService::SCHEMA_ATUAL);
 		$nfe = $this->nfe;
 		$stdInNFe = new \stdClass();
 		$stdInNFe->versao = '4.00';
@@ -91,8 +99,8 @@ class NFCeService
 
 		// $stdIde->nNF = $item->lastNumero(); // numero sequencial da nfce
 		$stdIde->nNF = $item->numero; // numero sequencial da nfe
-		$stdIde->dhEmi = date("Y-m-d\TH:i:sP");
-		$stdIde->dhSaiEnt = date("Y-m-d\TH:i:sP");
+		$stdIde->dhEmi = $dhEmissao;
+		$stdIde->dhSaiEnt = $dhEmissao;
 		$stdIde->tpNF = 1;
 		$stdIde->idDest = 1;
 		$stdIde->cMunFG = $emitente->cidade->codigo;
@@ -111,10 +119,9 @@ class NFCeService
 		$stdEmit = new \stdClass();
 		$stdEmit->xNome = $emitente->nome;
 		$stdEmit->xFant = $emitente->nome_fantasia;
-		$stdEmit->CRT = $emitente->tributacao == 'Regime Normal' ? 3 : 1;
-		if($emitente->tributacao == 'Simples Nacional, excesso sublimite de receita bruta'){
-			$stdEmit->CRT = 2;	
-		}
+		$stdEmit->CRT = method_exists($emitente, 'getCRT')
+			? $emitente->getCRT()
+			: ($emitente->tributacao == 'Regime Normal' ? 3 : 1);
 		$stdEmit->IE = preg_replace('/[^0-9]/', '', $emitente->ie);
 
 		$cpf_cnpj = preg_replace('/[^0-9]/', '', $emitente->cpf_cnpj);
@@ -403,64 +410,74 @@ class NFCeService
 					$ICMS = $nfe->tagICMS($stdICMS);
 				}
 			} // fim tag icms
-			//PIS
+			//PIS (em 2027+ extinto pela CBS — não calcula nem destaca alíquota)
 			$stdPIS = new \stdClass();
 			$stdPIS->item = $itemCont;
-			$stdPIS->CST = $i->cst_pis;
-			$stdPIS->vBC = $this->format($i->perc_pis) > 0 ? $stdProd->vProd : 0.00;
-			$stdPIS->pPIS = $this->format($i->perc_pis);
-			$stdPIS->vPIS = $this->format($stdProd->vProd * ($i->perc_pis / 100));
+			if ($extinguirPisCofins) {
+				$stdPIS->CST = in_array((string)$i->cst_pis, ['01', '02', '03'], true) ? '49' : ($i->cst_pis ?: '49');
+				$stdPIS->vBC = 0.00;
+				$stdPIS->pPIS = 0.00;
+				$stdPIS->vPIS = 0.00;
+			} else {
+				$stdPIS->CST = $i->cst_pis;
+				$stdPIS->vBC = $this->format($i->perc_pis) > 0 ? $stdProd->vProd : 0.00;
+				$stdPIS->pPIS = $this->format($i->perc_pis);
+				$stdPIS->vPIS = $this->format($stdProd->vProd * ($i->perc_pis / 100));
+			}
 			$PIS = $nfe->tagPIS($stdPIS);
 
-			//COFINS
+			//COFINS (em 2027+ extinta pela CBS; corrigido também bug de base usando perc_cofins)
 			$stdCOFINS = new \stdClass();
 			$stdCOFINS->item = $itemCont;
-			$stdCOFINS->CST = $i->cst_cofins;
-			$stdCOFINS->vBC = $this->format($i->cst_cofins) > 0 ? $stdProd->vProd : 0.00;
-			$stdCOFINS->pCOFINS = $this->format($i->perc_cofins);
-			$stdCOFINS->vCOFINS = $this->format($stdProd->vProd * ($i->perc_cofins / 100));
+			if ($extinguirPisCofins) {
+				$stdCOFINS->CST = in_array((string)$i->cst_cofins, ['01', '02', '03'], true) ? '49' : ($i->cst_cofins ?: '49');
+				$stdCOFINS->vBC = 0.00;
+				$stdCOFINS->pCOFINS = 0.00;
+				$stdCOFINS->vCOFINS = 0.00;
+			} else {
+				$stdCOFINS->CST = $i->cst_cofins;
+				$stdCOFINS->vBC = $this->format($i->perc_cofins) > 0 ? $stdProd->vProd : 0.00;
+				$stdCOFINS->pCOFINS = $this->format($i->perc_cofins);
+				$stdCOFINS->vCOFINS = $this->format($stdProd->vProd * ($i->perc_cofins / 100));
+			}
 			$COFINS = $nfe->tagCOFINS($stdCOFINS);
 
-			// IBS e CBS (Reforma Tributária 2026)
-            $crt = $stdEmit->CRT;
-            // CRT 1 (Simples) e 4 (MEI) são dispensados de informar IBS/CBS em 2026.
-            // CRT 2 e 3 (Regime Normal/Sublimite) devem informar as alíquotas teste.
-            $isExemptIBSCBS = ($crt == 1 || $crt == 4);
+			// IBS, CBS e Imposto Seletivo (Reforma Tributária — LC 214/2025 / NT 2025.002)
+			$calcReforma = $reforma->calcularItem(
+				$i,
+				$item->natureza,
+				(float) $stdProd->vProd,
+				(float) ($stdProd->vDesc ?? 0),
+				0.0,
+				(float) ($stdProd->vOutro ?? 0),
+				$dataEmissaoRef,
+				(int) $stdEmit->CRT,
+				$emitente
+			);
 
-            if (!$isExemptIBSCBS) {
-                $stdIBSCBS = new \stdClass();
-                $stdIBSCBS->item = $itemCont;
-                $stdIBSCBS->CST = '000'; // Tributação integral
-                $stdIBSCBS->cClassTrib = '000001'; 
-                $stdIBSCBS->vBC = $stdProd->vProd;
-                
-                if($item->natureza->perc_ibs){
-                    $i->perc_ibs = $item->natureza->perc_ibs;
-                }
-                if($item->natureza->perc_cbs){
-                    $i->perc_cbs = $item->natureza->perc_cbs;
-                }
-                
-                // Alíquotas de teste 2026: padrão 0.1% IBS / 0.9% CBS
-                $percIbs = $i->perc_ibs ?? 0.1; 
-                $percCbs = $i->perc_cbs ?? 0.9;
+			if ($calcReforma['gerar_ibscbs']) {
+				$stdIBSCBS = $reforma->montarStdTagIBSCBS($itemCont, $calcReforma, false);
+				$nfe->tagIBSCBS($stdIBSCBS);
+				$gerouAlgumIBSCBS = true;
+			}
 
-                // IBS (Dividido entre UF e Município - Transição 2026)
-                $stdIBSCBS->gIBSUF_pIBSUF = $this->format($percIbs, 4);
-                $stdIBSCBS->gIBSUF_vIBSUF = $this->format($stdProd->vProd * ($percIbs / 100));
-                
-                $stdIBSCBS->gIBSMun_pIBSMun = $this->format(0, 4);
-                $stdIBSCBS->gIBSMun_vIBSMun = $this->format(0, 2);
-                
-                $stdIBSCBS->vIBS = $this->format($stdIBSCBS->gIBSUF_vIBSUF + $stdIBSCBS->gIBSMun_vIBSMun);
+			if ($calcReforma['gerar_is']) {
+				$stdIS = $reforma->montarStdTagIS($itemCont, $calcReforma, $i);
+				$nfe->tagIS($stdIS);
+				$gerouAlgumIS = true;
+			}
 
-                // CBS
-                $stdIBSCBS->gCBS_pCBS = $this->format($percCbs, 4);
-                $stdIBSCBS->gCBS_vCBS = $this->format($stdProd->vProd * ($percCbs / 100));
-                $stdIBSCBS->vCBS = $stdIBSCBS->gCBS_vCBS;
-
-                $nfe->tagIBSCBS($stdIBSCBS);
-            }
+			// Persiste valores calculados no item para relatórios e apuração mensal
+			if (!empty($i->id) && !$dataEmissaoSimulada) {
+				$i->update([
+					'cst_ibscbs' => $calcReforma['gerar_ibscbs'] ? $calcReforma['cst_ibscbs'] : $i->cst_ibscbs,
+					'c_class_trib' => $calcReforma['gerar_ibscbs'] ? $calcReforma['c_class_trib'] : $i->c_class_trib,
+					'vbc_ibscbs' => $calcReforma['gerar_ibscbs'] ? $calcReforma['vBC'] : 0,
+					'valor_ibs' => $calcReforma['gerar_ibscbs'] ? $calcReforma['vIBS'] : 0,
+					'valor_cbs' => $calcReforma['gerar_ibscbs'] ? $calcReforma['vCBS'] : 0,
+					'valor_is' => $calcReforma['gerar_is'] ? $calcReforma['vIS'] : 0,
+				]);
+			}
 
 			if(strlen($i->produto->codigo_anp) > 2){
 				$stdComb = new \stdClass();
@@ -529,8 +546,13 @@ class NFCeService
 		$stdICMSTot->vTotTrib = 0.00;
 		$ICMSTot = $nfe->tagICMSTot($stdICMSTot);
 
-        // Totalizador IBS/CBS (Grupo W03) - Obrigatório NT 2025.002
-        $nfe->tagIBSCBSTot(new \stdClass());
+		// Totalizadores Reforma Tributária (NT 2025.002) — gerados apenas quando há tributação nos itens
+		if ($gerouAlgumIS) {
+			$nfe->tagISTot(new \stdClass());
+		}
+		if ($gerouAlgumIBSCBS) {
+			$nfe->tagIBSCBSTot(new \stdClass());
+		}
 
 		$stdTransp = new \stdClass();
 		$stdTransp->modFrete = 9;

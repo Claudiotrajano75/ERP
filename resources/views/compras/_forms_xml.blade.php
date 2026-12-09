@@ -214,6 +214,10 @@
                                         <th>CST PIS</th>
                                         <th>CST COFINS</th>
                                         <th>CST IPI</th>
+                                        <th>V. IBS (XML)</th>
+                                        <th>V. CBS (XML)</th>
+                                        <th>V. IS (XML)</th>
+                                        <th>Crédito IBS/CBS</th>
                                         <th>Ações</th>
                                     </tr>
                                 </thead>
@@ -312,6 +316,33 @@
                                                 @foreach(App\Models\Produto::listaCST_IPI() as $key => $c)
                                                 <option @if($prod->cst_ipi == $key) selected @endif value="{{$key}}">{{$c}}</option>
                                                 @endforeach
+                                            </select>
+                                        </td>
+                                        <td>
+                                            <input type="hidden" name="cst_ibscbs[]" value="{{ $prod->cst_ibscbs ?? '' }}">
+                                            <input type="hidden" name="c_class_trib[]" value="{{ $prod->c_class_trib ?? '' }}">
+                                            <input type="hidden" name="vbc_ibscbs[]" value="{{ __moedaInput($prod->vbc_ibscbs ?? 0) }}">
+                                            <input type="hidden" name="perc_ibs[]" value="{{ $prod->perc_ibs ?? 0 }}">
+                                            <input type="hidden" name="perc_cbs[]" value="{{ $prod->perc_cbs ?? 0 }}">
+                                            <input type="hidden" name="cst_is[]" value="{{ $prod->cst_is ?? '' }}">
+                                            <input type="hidden" name="c_class_trib_is[]" value="{{ $prod->c_class_trib_is ?? '' }}">
+                                            <input type="hidden" name="perc_is[]" value="{{ $prod->perc_is ?? 0 }}">
+                                            <input style="width: 110px" value="{{ __moedaInput($prod->valor_ibs ?? 0) }}" class="form-control moeda" type="tel" name="valor_ibs[]">
+                                        </td>
+                                        <td>
+                                            <input style="width: 110px" value="{{ __moedaInput($prod->valor_cbs ?? 0) }}" class="form-control moeda" type="tel" name="valor_cbs[]">
+                                        </td>
+                                        <td>
+                                            <input style="width: 110px" value="{{ __moedaInput($prod->valor_is ?? 0) }}" class="form-control moeda" type="tel" name="valor_is[]">
+                                        </td>
+                                        <td>
+                                            @php
+                                                $empresaAtualXml = App\Models\Empresa::find(request()->empresa_id);
+                                                $padraoCredXml = ($empresaAtualXml && $empresaAtualXml->temDireitoCreditoIbsCbs()) ? 1 : 0;
+                                            @endphp
+                                            <select style="width: 110px" name="gera_credito_ibscbs[]" class="form-select">
+                                                <option value="1" @if($padraoCredXml == 1) selected @endif>Sim</option>
+                                                <option value="0" @if($padraoCredXml == 0) selected @endif>Não</option>
                                             </select>
                                         </td>
                                         <td width="30">

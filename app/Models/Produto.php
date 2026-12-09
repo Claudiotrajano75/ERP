@@ -11,7 +11,9 @@ class Produto extends Model
 
 	protected $fillable = [
 		'empresa_id', 'nome', 'codigo_barras', 'ncm', 'cest', 'unidade', 'perc_icms', 'perc_pis',
-		'perc_cofins', 'perc_ipi', 'perc_ibs', 'perc_cbs', 'cst_csosn', 'cst_pis', 'cst_cofins', 'cst_ipi', 'valor_unitario',
+		'perc_cofins', 'perc_ipi', 'perc_ibs', 'perc_cbs', 'cst_ibscbs', 'c_class_trib', 'regime_ibscbs',
+		'perc_red_ibs', 'perc_red_cbs', 'incide_is', 'cst_is', 'c_class_trib_is', 'perc_is', 'concorre_zfm',
+		'cst_csosn', 'cst_pis', 'cst_cofins', 'cst_ipi', 'valor_unitario',
 		'origem', 'perc_red_bc', 'cfop_estadual', 'cfop_outro_estado', 'cEnq', 'pST',
 		'categoria_id', 'padrao_id', 'gerenciar_estoque', 'imagem', 'codigo_beneficio_fiscal',
 		'valor_compra', 'referencia', 'adRemICMSRet', 'pBio', 'tipo_servico', 'indImport', 'cUFOrig',

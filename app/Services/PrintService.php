@@ -1094,10 +1094,37 @@ class PrintService
                 $cmd .= $this->gerarQrCodeEscPos($qrCodeUrl);
             }
 
-            // ── 12. RODAPE: TRIBUTOS ──────────────────────────────────────
-            // Igual ao modelo original: linha de tributos no rodape
+            // ── 12. RODAPE: TRIBUTOS (IBPT + Reforma Tributária IBS/CBS/IS) ──
+            $vTotTribXml = 0.0;
+            $vIbsXml = 0.0;
+            $vCbsXml = 0.0;
+            $vIsXml = 0.0;
+            if (!empty($xmlContent)) {
+                if (preg_match('/<ICMSTot>.*?<vTotTrib>(.*?)<\/vTotTrib>.*?<\/ICMSTot>/s', $xmlContent, $m)) {
+                    $vTotTribXml = (float) $m[1];
+                }
+                if (preg_match('/<IBSCBSTot>.*?<gIBS>.*?<vIBS>(.*?)<\/vIBS>.*?<\/gIBS>.*?<\/IBSCBSTot>/s', $xmlContent, $m)) {
+                    $vIbsXml = (float) $m[1];
+                }
+                if (preg_match('/<IBSCBSTot>.*?<gCBS>.*?<vCBS>(.*?)<\/vCBS>.*?<\/gCBS>.*?<\/IBSCBSTot>/s', $xmlContent, $m)) {
+                    $vCbsXml = (float) $m[1];
+                }
+                if (preg_match('/<ISTot>.*?<vIS>(.*?)<\/vIS>.*?<\/ISTot>/s', $xmlContent, $m)) {
+                    $vIsXml = (float) $m[1];
+                }
+            }
+
             $cmd .= "\x1B\x61\x01"; // Centralizar
-            $cmd .= "Tributos totais Incidentes (Lei Federal 12.741/2012): R$ -----\n";
+            $tribStr = $vTotTribXml > 0 ? 'R$ ' . number_format($vTotTribXml, 2, ',', '.') : 'R$ 0,00';
+            $cmd .= "Tributos totais Incidentes (Lei 12.741/2012): {$tribStr}\n";
+            if ($vIbsXml > 0 || $vCbsXml > 0 || $vIsXml > 0) {
+                $linhaReforma = 'IBS: R$ ' . number_format($vIbsXml, 2, ',', '.')
+                    . ' | CBS: R$ ' . number_format($vCbsXml, 2, ',', '.');
+                if ($vIsXml > 0) {
+                    $linhaReforma .= ' | IS: R$ ' . number_format($vIsXml, 2, ',', '.');
+                }
+                $cmd .= $linhaReforma . "\n";
+            }
             $cmd .= "\x1B\x61\x00"; // Esquerda
 
             // Avanco de papel e corte

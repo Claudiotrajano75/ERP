@@ -79,7 +79,7 @@ class NFeController extends Controller
             "razaosocial" => $empresa->nome,
             "siglaUF" => $empresa->cidade->uf,
             "cnpj" => preg_replace('/[^0-9]/', '', $empresa->cpf_cnpj),
-            "schemes" => "PL_010",
+            "schemes" => \App\Services\ReformaTributariaService::SCHEMA_ATUAL,
             "versao" => "4.00",
         ], $empresa);
 
@@ -410,7 +410,7 @@ class NFeController extends Controller
             "razaosocial" => $empresa->nome,
             "siglaUF" => $empresa->cidade->uf,
             "cnpj" => preg_replace('/[^0-9]/', '', $empresa->cpf_cnpj),
-            "schemes" => "PL_010",
+            "schemes" => \App\Services\ReformaTributariaService::SCHEMA_ATUAL,
             "versao" => "4.00",
         ], $empresa);
 
@@ -460,7 +460,7 @@ class NFeController extends Controller
             "razaosocial" => $empresa->nome,
             "siglaUF" => $empresa->cidade->uf,
             "cnpj" => preg_replace('/[^0-9]/', '', $empresa->cpf_cnpj),
-            "schemes" => "PL_010",
+            "schemes" => \App\Services\ReformaTributariaService::SCHEMA_ATUAL,
             "versao" => "4.00",
         ], $empresa);
 
@@ -496,7 +496,7 @@ class NFeController extends Controller
                 "razaosocial" => $nfe->emissor_nome,
                 "siglaUF" => $nfe->empresa->cidade->uf,
                 "cnpj" => $cnpj,
-                "schemes" => "PL_010",
+                "schemes" => \App\Services\ReformaTributariaService::SCHEMA_ATUAL,
                 "versao" => "4.00",
             ], $nfe->empresa);
             $consulta = $nfe_service->consultar($nfe);
@@ -528,7 +528,7 @@ class NFeController extends Controller
                 "razaosocial" => $nfe->emissor_nome,
                 "siglaUF" => $nfe->empresa->cidade->uf,
                 "cnpj" => $cnpj,
-                "schemes" => "PL_010",
+                "schemes" => \App\Services\ReformaTributariaService::SCHEMA_ATUAL,
                 "versao" => "4.00",
             ], $nfe->empresa);
             $doc = $nfe_service->correcao($nfe, $request->motivo);
@@ -594,7 +594,7 @@ class NFeController extends Controller
                 "razaosocial" => $nfe->emissor_nome,
                 "siglaUF" => $nfe->empresa->cidade->uf,
                 "cnpj" => $cnpj,
-                "schemes" => "PL_010",
+                "schemes" => \App\Services\ReformaTributariaService::SCHEMA_ATUAL,
                 "versao" => "4.00",
             ], $nfe->empresa);
             $doc = $nfe_service->cancelar($nfe, $request->motivo);
@@ -666,7 +666,7 @@ class NFeController extends Controller
                 "razaosocial" => $empresa->nome,
                 "siglaUF" => $empresa->cidade->uf,
                 "cnpj" => preg_replace('/[^0-9]/', '', $empresa->cpf_cnpj),
-                "schemes" => "PL_010",
+                "schemes" => \App\Services\ReformaTributariaService::SCHEMA_ATUAL,
                 "versao" => "4.00",
             ], $empresa);
             $consulta = $nfe_service->inutilizar($item);

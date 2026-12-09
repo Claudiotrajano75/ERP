@@ -635,6 +635,56 @@
                     ->attrs(['class' => 'percentual'])
                     !!}
                 </div>
+                <div class="col-md-3">
+                    {!!Form::select('regime_ibscbs', 'Regime IBS/CBS (LC 214)', ['' => 'Padrão (Integral)'] + App\Services\ReformaTributariaService::regimesIbsCbs())
+                    ->attrs(['class' => 'form-select'])
+                    !!}
+                </div>
+                <div class="col-md-2">
+                    {!!Form::text('cst_ibscbs', 'CST IBS/CBS')
+                    ->attrs(['maxlength' => '3', 'placeholder' => 'Ex: 000, 200'])
+                    !!}
+                </div>
+                <div class="col-md-2">
+                    {!!Form::text('c_class_trib', 'cClassTrib')
+                    ->attrs(['maxlength' => '10', 'placeholder' => 'Ex: 000001'])
+                    !!}
+                </div>
+                <div class="col-md-2">
+                    {!!Form::tel('perc_red_ibs', '% Red. IBS')
+                    ->attrs(['class' => 'percentual', 'placeholder' => 'Ex: 40,00'])
+                    !!}
+                </div>
+                <div class="col-md-2">
+                    {!!Form::tel('perc_red_cbs', '% Red. CBS')
+                    ->attrs(['class' => 'percentual', 'placeholder' => 'Ex: 40,00'])
+                    !!}
+                </div>
+                <div class="col-md-2">
+                    {!!Form::select('incide_is', 'Imposto Seletivo (IS)', [0 => 'Não', 1 => 'Sim'])
+                    ->attrs(['class' => 'form-select'])
+                    !!}
+                </div>
+                <div class="col-md-2">
+                    {!!Form::text('cst_is', 'CST IS')
+                    ->attrs(['maxlength' => '3', 'placeholder' => 'Ex: 000'])
+                    !!}
+                </div>
+                <div class="col-md-2">
+                    {!!Form::text('c_class_trib_is', 'cClassTrib IS')
+                    ->attrs(['maxlength' => '10', 'placeholder' => 'Ex: 000001'])
+                    !!}
+                </div>
+                <div class="col-md-2">
+                    {!!Form::tel('perc_is', '% IS')
+                    ->attrs(['class' => 'percentual'])
+                    !!}
+                </div>
+                <div class="col-md-2">
+                    {!!Form::select('concorre_zfm', 'Exceção IPI (ZFM)', [0 => 'Não', 1 => 'Sim'])
+                    ->attrs(['class' => 'form-select'])
+                    !!}
+                </div>
                 <div class="col-md-2">
                     {!!Form::tel('perc_red_bc', '% Red BC')
                     ->attrs(['class' => 'percentual'])

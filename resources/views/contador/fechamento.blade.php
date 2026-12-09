@@ -178,6 +178,29 @@
                         </div>
                     </div>
 
+                    {{-- Resumo Reforma Tributária (IBS / CBS / IS) --}}
+                    <div class="alert alert-light border d-flex flex-wrap justify-content-between align-items-center mb-4 gap-3">
+                        <div>
+                            <div class="fw-bold text-dark mb-1">
+                                <i class="ri-scales-3-line text-primary me-1"></i>
+                                Resumo Reforma Tributária (IBS / CBS / IS) — {{ \App\Models\Empresa::regimesApuracao()[$empresa->getRegimeApuracao()] ?? $empresa->getRegimeApuracao() }}
+                            </div>
+                            <div class="small text-muted">
+                                <strong>Débitos:</strong>
+                                IBS R$ {{ __moeda($stats['reforma_ibs_debito'] ?? 0) }} |
+                                CBS R$ {{ __moeda($stats['reforma_cbs_debito'] ?? 0) }} |
+                                IS R$ {{ __moeda($stats['reforma_is_debito'] ?? 0) }}
+                                &nbsp;&bull;&nbsp;
+                                <strong>Créditos Aproveitáveis:</strong>
+                                IBS R$ {{ __moeda($stats['reforma_ibs_credito'] ?? 0) }} |
+                                CBS R$ {{ __moeda($stats['reforma_cbs_credito'] ?? 0) }}
+                            </div>
+                        </div>
+                        <a href="{{ route('contador-empresa.apuracao-reforma', ['start_date' => $dataInicial, 'end_date' => $dataFinal]) }}" class="btn btn-outline-primary btn-sm">
+                            <i class="ri-bar-chart-box-line me-1"></i> Abrir Apuração Completa
+                        </a>
+                    </div>
+
                     {{-- Card Central do Pacote Completo --}}
                     <div class="card border border-2 border-primary border-opacity-25 rounded-3 mb-4 bg-light bg-opacity-50">
                         <div class="card-body p-4">

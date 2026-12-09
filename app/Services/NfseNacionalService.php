@@ -103,9 +103,11 @@ class NfseNacionalService
 
         // Dados do Prestador
         $imPrestador = preg_replace('/\D/', '', $this->empresa->im ?? '');
-        $isSimples = str_contains(strtolower($this->empresa->tributacao ?? ''), 'simples');
-        $opSimpNac = $isSimples ? '3' : '1'; // 1 = Nao Optante, 3 = ME/EPP Simples Nacional
-        $regApTribSN = $isSimples ? '1' : null; // 1 = Apuracao no SN
+        $tribLower = strtolower(trim($this->empresa->tributacao ?? ''));
+        $isMei = ($tribLower === 'mei' || str_contains($tribLower, 'mei'));
+        $isSimples = !$isMei && str_contains($tribLower, 'simples');
+        $opSimpNac = $isMei ? '2' : ($isSimples ? '3' : '1'); // 1 = Nao Optante, 2 = MEI, 3 = ME/EPP Simples Nacional
+        $regApTribSN = $isSimples ? '1' : null; // 1 = Apuracao no SN (apenas opSimpNac = 3; omitido para MEI)
 
         // Dados do Tomador
         $cliente = $nota->cliente;
@@ -248,14 +250,18 @@ class NfseNacionalService
         }
 
         // Tributacao do ISSQN
+        // Para MEI (opSimpNac = 2) o ISS nao sofre retencao e nao se informa pAliq (DAS-MEI fixo).
+        // Para ME/EPP Simples Nacional sem retencao (opSimpNac = 3 e tpRetISSQN = 1),
+        // o ISS e recolhido no DAS unificado, portanto nao se informa pAliq nem vISSQN (regra E0625).
+        if ($opSimpNac === '2') {
+            $tpRetIss = '1';
+        }
         $xml .= '<trib>';
         $xml .= '<tribMun>';
         $xml .= '<tribISSQN>' . $tribISSQN . '</tribISSQN>';
         $xml .= '<tpRetISSQN>' . $tpRetIss . '</tpRetISSQN>';
 
-        // Para optantes do Simples Nacional sem retencao (opSimpNac = 3 e tpRetISSQN = 1),
-        // o ISS e recolhido no DAS unificado, portanto nao se informa pAliq nem vISSQN (regra E0625)
-        if ($opSimpNac !== '3' || $tpRetIss === '2') {
+        if ($opSimpNac === '1' || ($opSimpNac === '3' && $tpRetIss === '2')) {
             $xml .= '<pAliq>' . number_format($aliquotaIss, 2, '.', '') . '</pAliq>';
         }
         $xml .= '</tribMun>';
@@ -270,11 +276,56 @@ class NfseNacionalService
         $xml .= '</totTrib>';
         $xml .= '</trib>';
 
+        // Reforma Tributaria 2027 (IBS/CBS na NFS-e Nacional — LC 214/2025)
+        $reforma = new ReformaTributariaService();
+        $crtEmpresa = method_exists($this->empresa, 'getCRT') ? (int) $this->empresa->getCRT() : 1;
+        if ($dCompet >= '2027-01-01' && $reforma->deveGerarIBSCBS($crtEmpresa, $this->empresa, $dCompet)) {
+            $calcServico = $this->calcularIbsCbsServico($nota, $dCompet);
+            $xml .= '<IBSCBS>';
+            $xml .= '<CST>' . $calcServico['cst_ibscbs'] . '</CST>';
+            $xml .= '<cClassTrib>' . $calcServico['c_class_trib'] . '</cClassTrib>';
+            $xml .= '<vBC>' . number_format($calcServico['vBC'], 2, '.', '') . '</vBC>';
+            $xml .= '<pIBSUF>' . number_format($calcServico['pIBSUFEfet'], 4, '.', '') . '</pIBSUF>';
+            $xml .= '<vIBSUF>' . number_format($calcServico['vIBSUF'], 2, '.', '') . '</vIBSUF>';
+            $xml .= '<pIBSMun>' . number_format($calcServico['pIBSMunEfet'], 4, '.', '') . '</pIBSMun>';
+            $xml .= '<vIBSMun>' . number_format($calcServico['vIBSMun'], 2, '.', '') . '</vIBSMun>';
+            $xml .= '<pCBS>' . number_format($calcServico['pCBSEfet'], 4, '.', '') . '</pCBS>';
+            $xml .= '<vCBS>' . number_format($calcServico['vCBS'], 2, '.', '') . '</vCBS>';
+            $xml .= '</IBSCBS>';
+        }
+
         $xml .= '</valores>';
         $xml .= '</infDPS>';
         $xml .= '</DPS>';
 
         return $xml;
+    }
+
+    /**
+     * Calcula IBS e CBS para prestação de serviços conforme vigência da Reforma Tributária.
+     */
+    public function calcularIbsCbsServico(NotaServico $nota, ?string $dataCompetencia = null): array
+    {
+        $itemServico = $nota->servico;
+        $vServ = (float) ($itemServico->valor_servico ?? 0);
+        $vDesc = (float) ($itemServico->desconto_incondicional ?? 0);
+        $vDed  = (float) ($itemServico->valor_deducoes ?? 0);
+        $vBC   = max(0.0, round($vServ - $vDesc - $vDed, 2));
+
+        $reforma = new ReformaTributariaService();
+        $crtEmpresa = method_exists($this->empresa, 'getCRT') ? (int) $this->empresa->getCRT() : 1;
+
+        return $reforma->calcularItem(
+            (object) [],
+            null,
+            $vBC,
+            0.0,
+            0.0,
+            0.0,
+            $dataCompetencia ?: now()->format('Y-m-d'),
+            $crtEmpresa,
+            $this->empresa
+        );
     }
 
     /**

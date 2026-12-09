@@ -28,8 +28,14 @@ class NFCeServiceApi{
 		
 	}
 
-	public function gerarXml($documento, $destinatario, $itens, $frete, $pagamento, $fatura, $empresa){
-		$nfe = new Make();
+	public function gerarXml($documento, $destinatario, $itens, $frete, $pagamento, $fatura, $empresa, ?string $dataEmissaoSimulada = null){
+		$reforma = new ReformaTributariaService();
+		$dataEmissaoRef = $dataEmissaoSimulada ?: date('Y-m-d');
+		$extinguirPisCofins = $reforma->deveExtinguirPisCofins($dataEmissaoRef);
+		$gerouAlgumIBSCBS = false;
+		$gerouAlgumIS = false;
+
+		$nfe = new Make($this->config['schemes'] ?? ReformaTributariaService::SCHEMA_ATUAL);
 		$stdInNFe = new \stdClass();
 		$stdInNFe->versao = '4.00';
 		$stdInNFe->Id = null;
@@ -66,7 +72,9 @@ class NFCeServiceApi{
 		$stdEmit = new \stdClass();
 		$stdEmit->xNome = $empresa->nome;
 		$stdEmit->xFant = $empresa->nome_fantasia;
-		$stdEmit->CRT = $empresa->tributacao == 'Regime Normal' ? 3 : 1;
+		$stdEmit->CRT = method_exists($empresa, 'getCRT')
+			? $empresa->getCRT()
+			: ($empresa->tributacao == 'Regime Normal' ? 3 : 1);
 		$stdEmit->IE = $empresa->ie;
 
 		$cpf_cnpj = preg_replace('/[^0-9]/', '', $empresa->cpf_cnpj);
@@ -233,73 +241,60 @@ class NFCeServiceApi{
 				$ICMS = $nfe->tagICMS($stdICMS);
 			} // fim tag icms
 
-			//PIS
+			//PIS (extinto em 2027+)
 			$stdPIS = new \stdClass();
 			$stdPIS->item = $itemCont;
-			$stdPIS->CST = $i['cst_pis'];
-			$stdPIS->vBC = $this->format($i['perc_pis']) > 0 ? $stdProd->vProd : 0.00;
-			$stdPIS->pPIS = $this->format($i['perc_pis']);
-			$stdPIS->vPIS = $this->format($stdProd->vProd * ($i['perc_pis'] / 100));
+			if ($extinguirPisCofins) {
+				$stdPIS->CST = in_array((string)($i['cst_pis'] ?? ''), ['01', '02', '03'], true) ? '49' : ($i['cst_pis'] ?? '49');
+				$stdPIS->vBC = 0.00;
+				$stdPIS->pPIS = 0.00;
+				$stdPIS->vPIS = 0.00;
+			} else {
+				$stdPIS->CST = $i['cst_pis'];
+				$stdPIS->vBC = $this->format($i['perc_pis']) > 0 ? $stdProd->vProd : 0.00;
+				$stdPIS->pPIS = $this->format($i['perc_pis']);
+				$stdPIS->vPIS = $this->format($stdProd->vProd * ($i['perc_pis'] / 100));
+			}
 			$PIS = $nfe->tagPIS($stdPIS);
 
-			//COFINS
+			//COFINS (extinta em 2027+)
 			$stdCOFINS = new \stdClass();
 			$stdCOFINS->item = $itemCont;
-			$stdCOFINS->CST = $i['cst_cofins'];
-			$stdCOFINS->vBC = $this->format($i['cst_cofins']) > 0 ? $stdProd->vProd : 0.00;
-			$stdCOFINS->pCOFINS = $this->format($i['perc_cofins']);
-			$stdCOFINS->vCOFINS = $this->format($stdProd->vProd * ($i['perc_cofins'] / 100));
+			if ($extinguirPisCofins) {
+				$stdCOFINS->CST = in_array((string)($i['cst_cofins'] ?? ''), ['01', '02', '03'], true) ? '49' : ($i['cst_cofins'] ?? '49');
+				$stdCOFINS->vBC = 0.00;
+				$stdCOFINS->pCOFINS = 0.00;
+				$stdCOFINS->vCOFINS = 0.00;
+			} else {
+				$stdCOFINS->CST = $i['cst_cofins'];
+				$stdCOFINS->vBC = $this->format($i['perc_cofins']) > 0 ? $stdProd->vProd : 0.00;
+				$stdCOFINS->pCOFINS = $this->format($i['perc_cofins']);
+				$stdCOFINS->vCOFINS = $this->format($stdProd->vProd * ($i['perc_cofins'] / 100));
+			}
 			$COFINS = $nfe->tagCOFINS($stdCOFINS);
 
+			// IBS, CBS e IS via ReformaTributariaService (NT 2025.002)
+			$itemObj = (object) $i;
+			$calcReforma = $reforma->calcularItem(
+				$itemObj,
+				null,
+				(float) $stdProd->vProd,
+				(float) ($stdProd->vDesc ?? 0),
+				0.0,
+				0.0,
+				$dataEmissaoRef,
+				(int) $stdEmit->CRT,
+				$empresa
+			);
 
-			// $std = new \stdClass(); //IPI
-			// $std->item = $itemCont;
-			// $std->clEnq = null;
-			// $std->CNPJProd = null;
-			// $std->cSelo = null;
-			// $std->qSelo = null;
-			// $std->cEnq = $i['cEnq'];
-			// $std->CST = $i['cst_ipi'];
-			// $std->vBC = $this->format($i['perc_ipi']) > 0 ? $stdProd->vProd : 0.00;
-			// $std->pIPI = $this->format($i['perc_ipi']);
-			// $somaIpi += $std->vIPI = $stdProd->vProd * $this->format(($i['perc_ipi'] / 100));
-			// $std->qUnid = null;
-			// $std->vUnid = null;
-
-			// $IPI = $nfe->tagIPI($std);
-
-            // IBS e CBS (Reforma Tributária 2026)
-            $crt = $stdEmit->CRT;
-            // CRT 1 (Simples) e 4 (MEI) são dispensados de informar IBS/CBS em 2026.
-            // CRT 2 e 3 (Regime Normal/Sublimite) devem informar as alíquotas teste.
-            $isExemptIBSCBS = ($crt == 1 || $crt == 4);
-
-            if (!$isExemptIBSCBS) {
-                $stdIBSCBS = new \stdClass();
-                $stdIBSCBS->item = $itemCont;
-                $stdIBSCBS->CST = '000'; // Tributação integral
-                $stdIBSCBS->cClassTrib = '000001'; 
-                $stdIBSCBS->vBC = $stdProd->vProd;
-
-                // Alíquotas de teste 2026: padrão 0.1% IBS / 0.9% CBS
-                $percIbs = isset($i['perc_ibs']) ? (float)$i['perc_ibs'] : 0.1; 
-                $percCbs = isset($i['perc_cbs']) ? (float)$i['perc_cbs'] : 0.9;
-
-                $stdIBSCBS->gIBSUF_pIBSUF = $this->format($percIbs, 4);
-                $stdIBSCBS->gIBSUF_vIBSUF = $this->format($stdIBSCBS->vBC * ($percIbs / 100));
-                
-                $stdIBSCBS->gIBSMun_pIBSMun = $this->format(0, 4);
-                $stdIBSCBS->gIBSMun_vIBSMun = $this->format(0, 2);
-                
-                $stdIBSCBS->vIBS = $this->format($stdIBSCBS->gIBSUF_vIBSUF + $stdIBSCBS->gIBSMun_vIBSMun);
-
-                // CBS
-                $stdIBSCBS->gCBS_pCBS = $this->format($percCbs, 4);
-                $stdIBSCBS->gCBS_vCBS = $this->format($stdProd->vProd * ($percCbs / 100));
-                $stdIBSCBS->vCBS = $stdIBSCBS->gCBS_vCBS;
-                
-                $nfe->tagIBSCBS($stdIBSCBS);
-            }
+			if ($calcReforma['gerar_ibscbs']) {
+				$nfe->tagIBSCBS($reforma->montarStdTagIBSCBS($itemCont, $calcReforma, false));
+				$gerouAlgumIBSCBS = true;
+			}
+			if ($calcReforma['gerar_is']) {
+				$nfe->tagIS($reforma->montarStdTagIS($itemCont, $calcReforma));
+				$gerouAlgumIS = true;
+			}
 
 		}
 
@@ -322,8 +317,12 @@ class NFCeServiceApi{
 		$stdICMSTot->vTotTrib = 0.00;
 		$ICMSTot = $nfe->tagICMSTot($stdICMSTot);
 
-        // Totalizador IBS/CBS (Grupo W03) - Obrigatório NT 2025.002
-        $nfe->tagIBSCBSTot(new \stdClass());
+		if ($gerouAlgumIS) {
+			$nfe->tagISTot(new \stdClass());
+		}
+		if ($gerouAlgumIBSCBS) {
+			$nfe->tagIBSCBSTot(new \stdClass());
+		}
 
 		$stdTransp = new \stdClass();
 		$stdTransp->modFrete = $frete != null ? $frete['modelo'] : 9;

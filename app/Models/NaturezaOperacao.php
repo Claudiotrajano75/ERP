@@ -12,6 +12,8 @@ class NaturezaOperacao extends Model
     protected $fillable = [ 
         'empresa_id', 'descricao', 'cst_csosn', 'cst_pis', 'cst_cofins', 'cst_ipi',
         'cfop_estadual', 'cfop_outro_estado', 'cfop_entrada_estadual', 'cfop_entrada_outro_estado', 'perc_icms', 'perc_pis',
-        'perc_cofins', 'perc_ipi', 'perc_ibs', 'perc_cbs', 'padrao', 'sobrescrever_cfop'
+        'perc_cofins', 'perc_ipi', 'perc_ibs', 'perc_cbs', 'cst_ibscbs', 'c_class_trib', 'regime_ibscbs',
+        'perc_red_ibs', 'perc_red_cbs', 'incide_is', 'cst_is', 'c_class_trib_is', 'perc_is', 'concorre_zfm',
+        'padrao', 'sobrescrever_cfop'
     ];
 }

@@ -18,7 +18,7 @@ class Empresa extends Model
         'numero_ultima_mdfe_producao', 'numero_ultima_mdfe_homologacao', 'numero_serie_mdfe', 'logo',
         'tipo_contador', 'limite_cadastro_empresas', 'percentual_comissao', 'exclusao_icms_pis_cofins',
         'token_nfse', 'numero_ultima_nfse', 'numero_serie_nfse', 'numero_ultima_dps', 'numero_serie_dps', 'aut_xml', 'observacao_padrao_nfe', 'observacao_padrao_nfce',
-        'perc_ap_cred', 'mensagem_aproveitamento_credito', 'simples_hibrido'
+        'perc_ap_cred', 'mensagem_aproveitamento_credito', 'simples_hibrido', 'regime_apuracao'
     ];
 
     protected $appends = [ 'info' ];
@@ -199,6 +199,51 @@ class Empresa extends Model
         else if($this->tributacao == 'Simples Nacional, excesso sublimite de receita bruta') return 2;
         else if($this->tributacao == 'Regime Normal') return 3;
         else return 4;
+    }
+
+    public static function regimesApuracao(): array
+    {
+        return [
+            'simples_nacional' => 'Simples Nacional (CRT 1)',
+            'mei' => 'MEI — Microempreendedor Individual (CRT 4)',
+            'simples_excesso_sublimite' => 'Simples Nacional — Excesso Sublimite (CRT 2)',
+            'lucro_presumido' => 'Lucro Presumido — Regime Normal (CRT 3)',
+            'lucro_real' => 'Lucro Real — Regime Normal (CRT 3)',
+        ];
+    }
+
+    public function getRegimeApuracao(): string
+    {
+        if (!empty($this->regime_apuracao)) {
+            return $this->regime_apuracao;
+        }
+        return match ($this->getCRT()) {
+            1 => 'simples_nacional',
+            2 => 'simples_excesso_sublimite',
+            3 => 'lucro_presumido',
+            default => 'mei',
+        };
+    }
+
+    public function isLucroReal(): bool
+    {
+        return $this->getRegimeApuracao() === 'lucro_real';
+    }
+
+    public function isLucroPresumido(): bool
+    {
+        return $this->getRegimeApuracao() === 'lucro_presumido';
+    }
+
+    /**
+     * Indica se a empresa apura créditos de IBS/CBS na não cumulatividade.
+     */
+    public function temDireitoCreditoIbsCbs(): bool
+    {
+        if (!empty($this->simples_hibrido)) {
+            return true;
+        }
+        return in_array($this->getRegimeApuracao(), ['lucro_real', 'lucro_presumido', 'simples_excesso_sublimite'], true);
     }
 
 }

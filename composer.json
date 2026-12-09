@@ -26,8 +26,8 @@
         "nfephp-org/sped-nfe": "^5.2",
         "phpmailer/phpmailer": "^6.9",
         "picqer/php-barcode-generator": "^2.4",
-        "spatie/laravel-permission": "^6.7",
-        "tiendanube/php-sdk": "^1.1"
+        "rmccue/requests": "^2.0",
+        "spatie/laravel-permission": "^6.7"
     },
     "require-dev": {
         "fakerphp/faker": "^1.9.1",
@@ -42,7 +42,8 @@
         "psr-4": {
             "App\\": "app/",
             "Database\\Factories\\": "database/factories/",
-            "Database\\Seeders\\": "database/seeders/"
+            "Database\\Seeders\\": "database/seeders/",
+            "TiendaNube\\": "packages/tiendanube/php-sdk/src/TiendaNube/"
         },
         "files": [
             "app/Helpers/Functions.php"

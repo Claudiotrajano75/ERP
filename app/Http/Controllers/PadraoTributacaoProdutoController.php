@@ -40,6 +40,13 @@ class PadraoTributacaoProdutoController extends Controller
         $item = PadraoTributacaoProduto::findOrFail($id);
         __validaObjetoEmpresa($item);
         try {
+            $request->merge([
+                'perc_red_ibs' => $request->filled('perc_red_ibs') ? __convert_value_bd($request->perc_red_ibs) : 0,
+                'perc_red_cbs' => $request->filled('perc_red_cbs') ? __convert_value_bd($request->perc_red_cbs) : 0,
+                'perc_is' => $request->filled('perc_is') ? __convert_value_bd($request->perc_is) : 0,
+                'incide_is' => (int) ($request->incide_is ?? 0),
+                'concorre_zfm' => (int) ($request->concorre_zfm ?? 0),
+            ]);
 
             $item->fill($request->all())->save();
             __createLog($request->empresa_id, 'Padrão de Tributação', 'editar', $request->descricao);
@@ -98,6 +105,13 @@ class PadraoTributacaoProdutoController extends Controller
             ->update(['padrao' => 0]);
         }
         try {
+            $request->merge([
+                'perc_red_ibs' => $request->filled('perc_red_ibs') ? __convert_value_bd($request->perc_red_ibs) : 0,
+                'perc_red_cbs' => $request->filled('perc_red_cbs') ? __convert_value_bd($request->perc_red_cbs) : 0,
+                'perc_is' => $request->filled('perc_is') ? __convert_value_bd($request->perc_is) : 0,
+                'incide_is' => (int) ($request->incide_is ?? 0),
+                'concorre_zfm' => (int) ($request->concorre_zfm ?? 0),
+            ]);
 
             PadraoTributacaoProduto::create($request->all());
             __createLog($request->empresa_id, 'Padrão de Tributação', 'cadastrar', $request->descricao);
@@ -155,6 +169,13 @@ class PadraoTributacaoProdutoController extends Controller
 
     public function setTributacao(Request $request){
         try{
+            $request->merge([
+                'perc_red_ibs' => $request->filled('perc_red_ibs') ? __convert_value_bd($request->perc_red_ibs) : 0,
+                'perc_red_cbs' => $request->filled('perc_red_cbs') ? __convert_value_bd($request->perc_red_cbs) : 0,
+                'perc_is' => $request->filled('perc_is') ? __convert_value_bd($request->perc_is) : 0,
+                'incide_is' => (int) ($request->incide_is ?? 0),
+                'concorre_zfm' => (int) ($request->concorre_zfm ?? 0),
+            ]);
             $cont = 0;
             for($i=0; $i<sizeof($request->produto_check); $i++){
                 $produto = Produto::find($request->produto_check[$i]);

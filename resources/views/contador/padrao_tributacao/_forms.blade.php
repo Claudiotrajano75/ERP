@@ -273,6 +273,78 @@
         </div>
     </div>
 
+    <!-- ═══ Seção 6: Reforma Tributária 2027 (IBS / CBS / Imposto Seletivo) ═══ -->
+    <div class="col-12 mt-4">
+        <h5 class="modulo-section-header">
+            <i class="ri-scales-3-line text-warning"></i>
+            6. Reforma Tributária 2027 (IBS / CBS / Imposto Seletivo)
+            <span class="badge bg-warning text-dark ms-2">LC 214/2025</span>
+        </h5>
+        <div class="row g-3">
+            <div class="col-md-3 col-12">
+                {!! Form::select('cst_ibscbs', 'CST IBS/CBS', [
+                    '' => 'Padrão (000 - Tributação Integral)',
+                    '000' => '000 - Tributação Integral',
+                    '200' => '200 - Alíquota Reduzida (LC 214)',
+                    '400' => '400 - Isenção',
+                    '410' => '410 - Imunidade / Não Incidência',
+                    '510' => '510 - Diferimento',
+                    '620' => '620 - Tributação Monofásica',
+                ])->attrs(['class' => 'form-select']) !!}
+            </div>
+            <div class="col-md-3 col-6">
+                {!! Form::text('c_class_trib', 'cClassTrib (6 dígitos)')
+                    ->attrs(['class' => 'form-control', 'maxlength' => '10', 'placeholder' => 'Ex: 000001 ou 200001'])
+                !!}
+            </div>
+            <div class="col-md-3 col-6">
+                {!! Form::select('regime_ibscbs', 'Regime IBS/CBS', [
+                    '' => 'Normal / Integral',
+                    'integral' => 'Tributação Integral',
+                    'reduzida' => 'Alíquota Reduzida (ex: Bares/Rest. 40%)',
+                    'zero' => 'Alíquota Zero (Cesta Básica)',
+                    'isenta' => 'Isenta / Imune',
+                    'monofasica' => 'Monofásica',
+                ])->attrs(['class' => 'form-select']) !!}
+            </div>
+            <div class="col-md-3 col-6">
+                {!! Form::select('concorre_zfm', 'Exceção IPI (ZFM)', [0 => 'Não (Zerar IPI em 2027)', 1 => 'Sim (Concorre com ZFM)'])
+                    ->attrs(['class' => 'form-select'])
+                !!}
+            </div>
+            <div class="col-md-2 col-6">
+                {!! Form::tel('perc_red_ibs', '% Redução IBS')
+                    ->attrs(['class' => 'form-control percentual text-end', 'placeholder' => '0,00'])
+                !!}
+            </div>
+            <div class="col-md-2 col-6">
+                {!! Form::tel('perc_red_cbs', '% Redução CBS')
+                    ->attrs(['class' => 'form-control percentual text-end', 'placeholder' => '0,00'])
+                !!}
+            </div>
+            <div class="col-md-2 col-6">
+                {!! Form::select('incide_is', 'Incide Imposto Seletivo (IS)?', [0 => 'Não', 1 => 'Sim'])
+                    ->attrs(['class' => 'form-select'])
+                !!}
+            </div>
+            <div class="col-md-2 col-6">
+                {!! Form::text('cst_is', 'CST IS')
+                    ->attrs(['class' => 'form-control', 'maxlength' => '3', 'placeholder' => 'Ex: 000'])
+                !!}
+            </div>
+            <div class="col-md-2 col-6">
+                {!! Form::text('c_class_trib_is', 'cClassTrib IS')
+                    ->attrs(['class' => 'form-control', 'maxlength' => '10', 'placeholder' => 'Ex: 000001'])
+                !!}
+            </div>
+            <div class="col-md-2 col-6">
+                {!! Form::tel('perc_is', '% Alíquota IS')
+                    ->attrs(['class' => 'form-control percentual text-end', 'placeholder' => '0,00'])
+                !!}
+            </div>
+        </div>
+    </div>
+
     <!-- ═══ Botões de Ação ═══ -->
     @if(!isset($not_submit))
     <div class="col-12 mt-4">

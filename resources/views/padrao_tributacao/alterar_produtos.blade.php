@@ -206,6 +206,16 @@
                     $('#inp-codigo_beneficio_fiscal').val(result.codigo_beneficio_fiscal);
                     $('#inp-cfop_entrada_estadual').val(result.cfop_entrada_estadual);
                     $('#inp-cfop_entrada_outro_estado').val(result.cfop_entrada_outro_estado);
+                    $('#inp-cst_ibscbs').val(result.cst_ibscbs ?? '').change();
+                    $('#inp-c_class_trib').val(result.c_class_trib ?? '');
+                    $('#inp-regime_ibscbs').val(result.regime_ibscbs ?? '').change();
+                    $('#inp-perc_red_ibs').val(result.perc_red_ibs ?? 0);
+                    $('#inp-perc_red_cbs').val(result.perc_red_cbs ?? 0);
+                    $('#inp-incide_is').val(result.incide_is ? 1 : 0).change();
+                    $('#inp-cst_is').val(result.cst_is ?? '');
+                    $('#inp-c_class_trib_is').val(result.c_class_trib_is ?? '');
+                    $('#inp-perc_is').val(result.perc_is ?? 0);
+                    $('#inp-concorre_zfm').val(result.concorre_zfm ? 1 : 0).change();
                 })
                 .fail((err) => {
                     console.error("Erro ao carregar padrão tributário:", err);

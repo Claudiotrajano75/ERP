@@ -2967,6 +2967,319 @@ input[type="hidden"] {
     color: #ffffff !important;
 }
 
+/* ============================================================
+   RESPONSIVIDADE COMPLETA DA TELA PDV (360px -> 1920px+)
+   Garante painéis com base fixa, sem cards flutuando ou vazando
+   ============================================================ */
+
+/* Evita overflow horizontal acidental na página inteira */
+body {
+    overflow-x: clip;
+}
+
+/* Painéis principais (Desktop >= 992px: tela cheia sem rolagem externa) */
+.pdv-panel-left {
+    height: calc(100vh - 155px);
+    min-height: 540px;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+
+.pdv-panel-right {
+    height: calc(100vh - 80px);
+    min-height: 615px;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+
+.pdv-cart-card {
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+.pdv-cart-scroll {
+    flex: 1 1 auto;
+    min-height: 160px;
+    overflow-y: auto;
+    overflow-x: auto;
+}
+
+/* Carrossel de categorias sem sobreposição da seta > */
+.pdv-categories-scroll {
+    display: flex !important;
+    align-items: center !important;
+    gap: 6px !important;
+    padding: 4px 8px 8px !important;
+    width: 100%;
+    overflow: hidden;
+}
+
+.pdv-categories-container {
+    flex: 1 1 auto !important;
+    min-width: 0 !important;
+    overflow-x: auto !important;
+    display: flex !important;
+    align-items: center !important;
+    gap: 4px !important;
+    scrollbar-width: none;
+}
+
+.pdv-categories-container::-webkit-scrollbar {
+    display: none;
+}
+
+.pdv-nav-arrow {
+    flex-shrink: 0 !important;
+    position: static !important;
+    z-index: 2;
+}
+
+/* Header compacto: nunca sobrepõe Online ou Usuário no título */
+.pdv-mesa-header {
+    gap: 10px !important;
+    min-height: 52px;
+    height: auto !important;
+    padding: 6px 14px !important;
+    overflow: hidden;
+}
+
+.pdv-mesa-header-left {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+}
+
+.pdv-mesa-brand-info {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+}
+
+.pdv-mesa-brand-title,
+.pdv-mesa-subtitle {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.pdv-mesa-user-badge {
+    max-width: 180px;
+    overflow: hidden;
+    white-space: nowrap;
+}
+
+.pdv-mesa-user-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    display: inline-block;
+    max-width: 130px;
+    vertical-align: bottom;
+}
+
+/* Select2 sempre 100% da coluna no PDV */
+.pdv-add-row .select2-container {
+    width: 100% !important;
+    max-width: 100% !important;
+}
+
+/* Botões de ação: nunca quebrar palavra no meio (Observações / Históricos) */
+.pdv-action-btn {
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 4px !important;
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+    font-size: 11.5px !important;
+    padding: 7px 6px !important;
+    line-height: 1.2 !important;
+    min-height: 34px;
+}
+
+.pdv-action-btn i {
+    flex-shrink: 0;
+    margin-right: 0 !important;
+    font-size: 14px;
+}
+
+.pdv-action-btn > span:not(.pdv-shortcut) {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.pdv-btn-finalizar {
+    width: 100% !important;
+    min-height: 44px;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 6px;
+    white-space: nowrap;
+}
+
+/* Cards de Cliente e Vendedor sem margem inferior exagerada */
+.pdv-col-left .pdv-card-client,
+.pdv-col-left .pdv-card-seller {
+    margin-bottom: 0 !important;
+    height: 100%;
+}
+
+/* Cards de produto: imagem contida e nome legível */
+.pdv-product-img-wrapper {
+    overflow: hidden !important;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.pdv-product-img {
+    display: block;
+    width: 100%;
+    object-fit: cover;
+    font-size: 11px;
+    color: #94a3b8;
+    text-align: center;
+}
+
+/* ── Desktop médio / Notebooks (992px a 1366px) ── */
+@media (max-width: 1366px) and (min-width: 992px) {
+    .pdv-panel-left {
+        height: calc(100vh - 150px);
+        min-height: 500px;
+    }
+
+    .pdv-panel-right {
+        height: auto !important;
+        min-height: calc(100vh - 80px);
+        overflow: visible;
+    }
+
+    .pdv-cart-scroll {
+        min-height: 200px;
+        max-height: 360px;
+    }
+
+    .pdv-fin-value {
+        font-size: 15px !important;
+    }
+}
+
+/* ── Tablet e Telas Médias (< 992px): colunas empilham com base fixa ── */
+@media (max-width: 991.98px) {
+    .pdv-panel-left,
+    .pdv-panel-right {
+        height: auto !important;
+        min-height: 0 !important;
+        overflow: visible !important;
+    }
+
+    .pdv-panel-left .lista_produtos {
+        max-height: 380px !important;
+        min-height: 220px;
+        overflow-y: auto !important;
+    }
+
+    .pdv-cart-card {
+        flex-grow: 0 !important;
+    }
+
+    .pdv-cart-scroll {
+        min-height: 190px !important;
+        max-height: 320px !important;
+        overflow-y: auto !important;
+    }
+
+    .pdv-fin-footer {
+        margin-top: 8px !important;
+        padding-bottom: 12px !important;
+    }
+
+    .pdv-fin-bottom-row .card.div-pagamento {
+        height: 100% !important;
+        margin-bottom: 0 !important;
+    }
+}
+
+/* ── Celular (< 576px): header compacto, margens menores e toque confortável ── */
+@media (max-width: 575.98px) {
+    .wrapper > .content.m-2 {
+        margin: 6px !important;
+    }
+
+    .pl-lg-4 {
+        padding-left: 0 !important;
+        padding-right: 0 !important;
+    }
+
+    .pdv-mesa-header {
+        padding: 6px 10px !important;
+        gap: 6px !important;
+    }
+
+    .pdv-mesa-logo-icon {
+        width: 30px !important;
+        height: 30px !important;
+        font-size: 15px !important;
+    }
+
+    .pdv-mesa-brand-title {
+        font-size: 13px !important;
+    }
+
+    .pdv-mesa-subtitle {
+        font-size: 10px !important;
+    }
+
+    .pdv-mesa-online-badge {
+        padding: 4px 7px !important;
+        gap: 0 !important;
+    }
+
+    .pdv-mesa-online-text {
+        display: none !important;
+    }
+
+    .pdv-mesa-user-badge {
+        padding: 4px 8px !important;
+        font-size: 11px !important;
+        max-width: 115px !important;
+    }
+
+    .pdv-mesa-user-name {
+        max-width: 80px !important;
+    }
+
+    .pdv-product-img-wrapper,
+    .pdv-product-img {
+        height: 76px !important;
+    }
+
+    .pdv-product-name {
+        font-size: 11.5px !important;
+    }
+
+    .pdv-product-price {
+        font-size: 14px !important;
+    }
+
+    .pdv-action-btn {
+        font-size: 12px !important;
+        padding: 8px 6px !important;
+        min-height: 38px;
+    }
+
+    .pdv-fin-value {
+        font-size: 15px !important;
+    }
+}
+
+
 
 
 

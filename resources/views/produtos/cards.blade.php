@@ -1,5 +1,5 @@
 @foreach($produtos as $prod)
-    <div class="col-3 p-1"
+    <div class="col-6 col-sm-4 col-md-3 col-lg-4 col-xl-3 p-1"
         onclick="addProdutos('{{ $prod->id }}')"
         style="cursor: pointer;">
 
@@ -10,6 +10,7 @@
                 <img src="{{ $prod->img }}"
                     class="pdv-product-img"
                     alt="{{ $prod->nome }}"
+                    onerror="this.onerror=null;this.src='/imgs/no-image.png';"
                     loading="lazy">
 
                 <!-- Tag de Promoção -->

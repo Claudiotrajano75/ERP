@@ -13,20 +13,25 @@
             display: flex;
             align-items: center;
             justify-content: space-between;
-            height: 52px;
-            padding: 0 16px;
+            gap: 10px;
+            min-height: 52px;
+            height: auto;
+            padding: 6px 14px;
             background: #fff;
             border: 1px solid #e2e8f0;
             border-radius: 10px;
             margin-bottom: 10px;
             box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+            overflow: hidden;
         }
 
         .pdv-mesa-header-left {
             display: flex;
             align-items: center;
             gap: 10px;
+            flex: 1 1 auto;
             min-width: 0;
+            overflow: hidden;
         }
 
         .pdv-mesa-logo-icon {
@@ -44,7 +49,9 @@
         }
 
         .pdv-mesa-brand-info {
+            flex: 1 1 auto;
             min-width: 0;
+            overflow: hidden;
         }
 
         .pdv-mesa-brand-title {
@@ -53,6 +60,8 @@
             margin: 0;
             line-height: 1.2;
             white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
             color: #1e293b;
         }
 
@@ -66,13 +75,16 @@
             margin: 0;
             font-weight: 600;
             white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
         }
 
         .pdv-mesa-header-right {
             display: flex;
             align-items: center;
-            gap: 10px;
+            gap: 8px;
             flex-shrink: 0;
+            max-width: 55%;
         }
 
         .pdv-mesa-online-badge {
@@ -415,19 +427,19 @@
         </div>
     </div>
     <div class="pdv-mesa-header-right">
-        <span class="pdv-mesa-online-badge">
-            <span class="pdv-mesa-dot"></span> Online
+        <span class="pdv-mesa-online-badge" title="Sistema Online">
+            <span class="pdv-mesa-dot"></span> <span class="pdv-mesa-online-text">Online</span>
         </span>
-        <span class="pdv-mesa-user-badge">
-            <i class="ri-user-line me-1"></i>{{ Auth::user()->name }}
+        <span class="pdv-mesa-user-badge" title="{{ Auth::user()->name }}">
+            <i class="ri-user-line me-1 flex-shrink-0"></i><span class="pdv-mesa-user-name">{{ Auth::user()->name }}</span>
         </span>
     </div>
 </header>
 
-<div class="row align-items-stretch">
-    <div class="col-lg-4">
-        <div class="row g-2">
-            <div class="col-lg-6">
+<div class="row g-2 align-items-stretch pdv-main-row">
+    <div class="col-12 col-lg-4 pdv-col-left">
+        <div class="row g-2 mb-2">
+            <div class="col-12 col-sm-6">
                 <div class="card pdv-card-client">
                     <div class="card-body pdv-fin-card-body">
                         <div class="d-flex justify-content-between">
@@ -467,7 +479,7 @@
                     </div>
                 </div>
             </div>
-            <div class="col-lg-6">
+            <div class="col-12 col-sm-6">
                 <div class="card pdv-card-seller">
                     <div class="card-body pdv-fin-card-body">
                         <div class="d-flex justify-content-between">
@@ -501,7 +513,7 @@
                 </div>
             </div>
         </div>
-        <div class="card mb-0" style="height: calc(100vh - 155px); display: flex; flex-direction: column;">
+        <div class="card mb-0 pdv-panel-left">
 
             <div class="card pdv-categories-wrapper mt-0 mb-0 border-0 shadow-none">
                 <div class="pdv-categories-header">
@@ -557,13 +569,13 @@
 
         </div>
     </div>
-    <div class="col-lg-8 produtos">
-        <div class="card mb-0" style="height: calc(100vh - 80px); display: flex; flex-direction: column;">
+    <div class="col-12 col-lg-8 produtos pdv-col-right">
+        <div class="card mb-0 pdv-panel-right">
             {{-- ═══ LINHA: BUSCAR / ADICIONAR PRODUTO ═══ --}}
             <div class="row align-items-end pdv-add-row g-2 flex-shrink-0">
 
                 {{-- Campo: Produto --}}
-                <div class="col-md-6">
+                <div class="col-12 col-md-6">
                     <div class="form-group mb-0">
                         <label for="inp-produto_id" class="pdv-add-label">
                             <i class="ri-search-line me-1"></i>Produto <span
@@ -577,7 +589,7 @@
                 </div>
 
                 {{-- Campo: Quantidade --}}
-                <div class="col-md-2">
+                <div class="col-6 col-md-2">
                     <div class="form-group mb-0">
                         <label class="pdv-add-label" for="inp-quantidade"><i
                                 class="ri-numbers-line me-1"></i>Qtd.</label>
@@ -588,7 +600,7 @@
                 </div>
 
                 {{-- Campo: Valor Unitário --}}
-                <div class="col-md-2">
+                <div class="col-6 col-md-2">
                     <div class="form-group mb-0">
                         <label class="pdv-add-label" for="inp-valor_unitario"><i
                                 class="ri-price-tag-2-line me-1"></i>Valor Unit.</label>
@@ -598,7 +610,7 @@
                 </div>
 
                 {{-- Botão: Adicionar --}}
-                <div class="col-md-2">
+                <div class="col-12 col-md-2">
                     <div class="form-group mb-0">
                         <label class="pdv-add-label opacity-0 d-none d-md-flex">&nbsp;</label>
                         <button class="btn btn-primary btn-add-item w-100" type="button">
@@ -615,9 +627,8 @@
 
             </div>
 
-            <div class="card m-1 flex-grow-1" style="min-height: 0; display: flex; flex-direction: column;">
-                <div data-bs-target="#navbar-example2" class="scrollspy-example table-responsive"
-                    style="flex: 1 1 auto; min-height: 0; overflow-y: auto;">
+            <div class="card m-1 flex-grow-1 pdv-cart-card">
+                <div data-bs-target="#navbar-example2" class="scrollspy-example table-responsive pdv-cart-scroll">
                     <table class="table table-striped dt-responsive nowrap table-itens pdv-table-items">
                         <thead>
                             <tr>
@@ -768,12 +779,11 @@
                                     </tr>
                                 @endforeach
                             @endif
-                            </tr>
                         </tbody>
                     </table>
                 </div>
             </div>
-            <div class="mt-auto px-3 pb-2 flex-shrink-0">
+            <div class="mt-auto px-2 px-md-3 pb-2 flex-shrink-0 pdv-fin-footer">
 
                 {{-- Finalização foi comentada no dia 26-06-2026 para da mais espaço na tela --}}
                 {{-- <h5 class="text-center mb-2 mt-1 fw-bold"><i class="ri-shopping-cart-2-fill me-1"></i>Finalização
@@ -781,7 +791,7 @@
 
 
                 <div class="row g-2 mt-0 align-items-stretch">
-                    <div class="col-lg-3 col-6">
+                    <div class="col-6 col-xl-3">
                         <div class="card pdv-fin-card h-100 mb-0">
                             <div class="card-body pdv-fin-card-body">
                                 <div class="pdv-fin-header">
@@ -797,7 +807,7 @@
                             </div>
                         </div>
                     </div>
-                    <div class="col-lg-3 col-6">
+                    <div class="col-6 col-xl-3">
                         <div class="card pdv-fin-card h-100 mb-0">
                             <div class="card-body pdv-fin-card-body">
                                 <div class="pdv-fin-header">
@@ -814,7 +824,7 @@
                         </div>
                     </div>
 
-                    <div class="col-lg-3 col-6">
+                    <div class="col-6 col-xl-3">
                         <div class="card pdv-fin-card h-100 mb-0">
                             <div class="card-body pdv-fin-card-body">
                                 <div class="row g-0 h-100 align-items-center">
@@ -837,7 +847,7 @@
                         </div>
                     </div>
 
-                    <div class="col-lg-3 col-6">
+                    <div class="col-6 col-xl-3">
                         <div class="card pdv-fin-card pdv-fin-total h-100 mb-0">
                             <div class="card-body pdv-fin-card-body">
                                 <div class="pdv-fin-header">
@@ -857,8 +867,8 @@
                         </div>
                     </div> <!-- end col-->
                 </div>
-                <div class="row g-2 mt-0 align-items-stretch">
-                    <div class="col-lg-3 col-6">
+                <div class="row g-2 mt-1 align-items-stretch pdv-fin-bottom-row">
+                    <div class="col-12 col-sm-6 col-xl-3">
                         <div class="card pdv-fin-card h-100 mb-0 pdv-pagamento-card">
                             <div class="card-body pdv-fin-card-body">
                                 <div class="pdv-fin-header mb-1">
@@ -871,7 +881,7 @@
                             </div>
                         </div>
                     </div>
-                    <div class="col-lg-3 col-6 div-troco d-none">
+                    <div class="col-12 col-sm-6 col-xl-3 div-troco d-none">
                         <div class="card pdv-fin-card h-100 mb-0 pdv-recebido-card">
                             <div class="card-body pdv-fin-card-body">
                                 <div class="pdv-fin-header mb-1">
@@ -905,90 +915,83 @@
                             </div>
                         </div>
                     </div>
-                    <div class="col-lg-2 col-6 div-vencimento d-none">
+                    <div class="col-12 col-sm-6 col-xl-2 div-vencimento d-none">
                         <div class="pdv-vencimento-card h-100">
                             <h6 class="pdv-vencimento-label"><i class="ri-calendar-line me-1"></i>Data de Vencimento
                             </h6>
                             {!! Form::date('data_vencimento', '')->attrs(['class' => 'form-control form-control-sm data_atual']) !!}
                         </div>
                     </div> <!-- end col-->
-                    <div class="col">
-                        <div class="col">
-                            <div class="card widget-icon-box div-pagamento mb-1">
-                                <div class="card-body p-2">
-                                    <div class="row g-1">
-                                        <div class="col-6">
+                    <div class="col-12 col-sm-6 col-xl pdv-actions-col">
+                        <div class="card widget-icon-box div-pagamento h-100 mb-0">
+                            <div class="card-body p-2 d-flex flex-column justify-content-center">
+                                <div class="row g-1">
+                                    <div class="col-6">
+                                        <button type="button"
+                                            class="btn pdv-action-btn btn-info w-100 btn-pagamento-multi"
+                                            data-bs-toggle="modal" data-bs-target="#pagamento_multiplo"
+                                            title="F4 - Pagamento Múltiplo"><i class="ri-list-check-3"></i><span>Pag. Multiplos</span> <span class="pdv-shortcut pdv-shortcut-sm">F4</span></button>
+                                    </div>
+                                    <div class="col-6">
+                                        <button type="button" class="btn pdv-action-btn btn-secondary w-100"
+                                            data-bs-toggle="modal" data-bs-target="#lista_precos"
+                                            title="Lista de Preços"><i class="ri-cash-line"></i><span>Preços</span></button>
+                                    </div>
+                                    <div class="col-6">
+                                        <button type="button" class="btn pdv-action-btn btn-primary w-100"
+                                            data-bs-toggle="modal" data-bs-target="#observacao_pdv"
+                                            title="Observação"><i class="ri-file-edit-fill"></i><span>Observações</span></button>
+                                    </div>
+                                    <div class="col-6">
+                                        @if(!isset($item))
                                             <button type="button"
-                                                class="btn pdv-action-btn btn-info w-100 btn-pagamento-multi"
-                                                data-bs-toggle="modal" data-bs-target="#pagamento_multiplo"
-                                                title="F4 - Pagamento Múltiplo"><i class="ri-list-check-3"></i> Pag.
-                                                Multiplos <span class="pdv-shortcut pdv-shortcut-sm">F4</span></button>
-                                        </div>
-                                        <div class="col-6">
-                                            <button type="button" class="btn pdv-action-btn btn-secondary w-100"
-                                                data-bs-toggle="modal" data-bs-target="#lista_precos"
-                                                title="Lista de Preços"><i class="ri-cash-line"></i> Preços</button>
-                                        </div>
-                                        <div class="col-6">
-                                            <button type="button" class="btn pdv-action-btn btn-primary w-100"
-                                                data-bs-toggle="modal" data-bs-target="#observacao_pdv"
-                                                title="Observação"><i class="ri-file-edit-fill"></i>
-                                                Observações</button>
-                                        </div>
-                                        <div class="col-6">
-                                            @if(!isset($item))
-                                                <button type="button"
-                                                    class="btn pdv-action-btn btn-dark w-100 btn-vendas-suspensas"
-                                                    data-bs-toggle="modal" data-bs-target="#vendas_suspensas"
-                                                    title="Histórico de Vendas Suspensas"><i class="ri-time-fill"></i>
-                                                    Históricos</button>
-                                            @endif
-                                        </div>
+                                                class="btn pdv-action-btn btn-dark w-100 btn-vendas-suspensas"
+                                                data-bs-toggle="modal" data-bs-target="#vendas_suspensas"
+                                                title="Histórico de Vendas Suspensas"><i class="ri-time-fill"></i><span>Históricos</span></button>
+                                        @endif
                                     </div>
                                 </div>
                             </div>
                         </div>
                     </div> <!-- end col-->
-                    <div class="col">
-                        <div class="col">
-                            <div class="card widget-icon-box div-pagamento mb-1">
-                                <div class="card-body p-2">
-                                    <div class="row g-1">
-                                        <div class="col-6">
-                                            <a class="btn pdv-action-btn btn-danger w-100"
-                                                href="{{ route('frontbox.index')}}">
-                                                <i class="ri-arrow-left-s-line"></i> Sair
+                    <div class="col-12 col-sm-6 col-xl pdv-controls-col">
+                        <div class="card widget-icon-box div-pagamento h-100 mb-0">
+                            <div class="card-body p-2 d-flex flex-column justify-content-center">
+                                <div class="row g-1">
+                                    <div class="col-6">
+                                        <a class="btn pdv-action-btn btn-danger w-100"
+                                            href="{{ route('frontbox.index')}}">
+                                            <i class="ri-arrow-left-s-line"></i><span>Sair</span>
+                                        </a>
+                                    </div>
+                                    <div class="col-6">
+                                        @if($isVendaSuspensa == 0)
+                                            <button type="button" id="btn-suspender"
+                                                class="btn pdv-action-btn btn-warning w-100">
+                                                <i class="ri-timer-line"></i><span>Susp.</span>
+                                            </button>
+                                        @else
+                                            <a href="{{ route('frontbox.create') }}"
+                                                class="btn pdv-action-btn btn-outline-warning w-100">
+                                                <i class="ri-refresh-line"></i><span>Nova</span>
                                             </a>
-                                        </div>
-                                        <div class="col-6">
-                                            @if($isVendaSuspensa == 0)
-                                                <button type="button" id="btn-suspender"
-                                                    class="btn pdv-action-btn btn-warning w-100">
-                                                    <i class="ri-timer-line"></i> Susp.
-                                                </button>
-                                            @else
-                                                <a href="{{ route('frontbox.create') }}"
-                                                    class="btn pdv-action-btn btn-outline-warning w-100">
-                                                    <i class="ri-refresh-line"></i> Nova
-                                                </a>
-                                            @endif
-                                        </div>
-                                        <div class="col-12">
-                                            @if(isset($item) && $isVendaSuspensa == 0)
-                                                <button type="button" class="pdv-btn-finalizar mt-1" disabled
-                                                    id="editar_venda" title="F5 - Editar Venda">
-                                                    <i class="ri-checkbox-line"></i> Editar <span
-                                                        class="pdv-shortcut pdv-shortcut-light pdv-shortcut-sm">F5</span>
-                                                </button>
-                                            @else
-                                                <button type="button"
-                                                    class="pdv-btn-finalizar mt-1 pdv-animate-pulse-finalizar" disabled
-                                                    id="salvar_venda" title="F5 - Finalizar Venda">
-                                                    <i class="ri-checkbox-circle-line"></i> Finalizar <span
-                                                        class="pdv-shortcut pdv-shortcut-light pdv-shortcut-sm">F5</span>
-                                                </button>
-                                            @endif
-                                        </div>
+                                        @endif
+                                    </div>
+                                    <div class="col-12">
+                                        @if(isset($item) && $isVendaSuspensa == 0)
+                                            <button type="button" class="pdv-btn-finalizar mt-1" disabled
+                                                id="editar_venda" title="F5 - Editar Venda">
+                                                <i class="ri-checkbox-line"></i> Editar <span
+                                                    class="pdv-shortcut pdv-shortcut-light pdv-shortcut-sm">F5</span>
+                                            </button>
+                                        @else
+                                            <button type="button"
+                                                class="pdv-btn-finalizar mt-1 pdv-animate-pulse-finalizar" disabled
+                                                id="salvar_venda" title="F5 - Finalizar Venda">
+                                                <i class="ri-checkbox-circle-line"></i> Finalizar <span
+                                                    class="pdv-shortcut pdv-shortcut-light pdv-shortcut-sm">F5</span>
+                                            </button>
+                                        @endif
                                     </div>
                                 </div>
                             </div>

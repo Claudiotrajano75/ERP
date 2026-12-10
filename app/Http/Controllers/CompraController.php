@@ -446,7 +446,7 @@ class CompraController extends Controller
         }
 
         $empresa = Empresa::findOrFail(request()->empresa_id);
-        $dfe = ManifestoDfe::findOrFail($id);
+        $dfe = ManifestoDfe::where('empresa_id', request()->empresa_id)->findOrFail($id);
 
         if ($dfe->compra_id > 0) {
             session()->flash('flash_warning', 'Esta nota fiscal já foi importada anteriormente!');
@@ -530,7 +530,7 @@ class CompraController extends Controller
 
     public function danfeDfe($id)
     {
-        $dfe = ManifestoDfe::findOrFail($id);
+        $dfe = ManifestoDfe::where('empresa_id', request()->empresa_id)->findOrFail($id);
         $empresa = Empresa::findOrFail(request()->empresa_id);
         $chave = $dfe->chave;
 

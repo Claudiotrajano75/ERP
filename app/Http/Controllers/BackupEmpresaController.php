@@ -217,7 +217,10 @@ class BackupEmpresaController extends Controller
         try {
             $resultado = $this->executarRestauracao($file->getRealPath(), $empresaId, $limparAntes);
 
-            $msg = "Backup restaurado com sucesso! {$resultado['total_statements']} comandos processados em {$resultado['total_tabelas']} tabelas para a sua empresa.";
+            $extra = $resultado['ids_remapeados'] > 0
+                ? " ({$resultado['ids_remapeados']} registro(s) receberam novo ID automaticamente para não conflitar com outras empresas)"
+                : '';
+            $msg = "Backup restaurado com sucesso! {$resultado['total_statements']} comandos processados em {$resultado['total_tabelas']} tabelas para a sua empresa{$extra}.";
 
             if ($request->ajax() || $request->wantsJson()) {
                 return response()->json(['success' => true, 'message' => $msg]);
@@ -263,7 +266,10 @@ class BackupEmpresaController extends Controller
         try {
             $resultado = $this->executarRestauracao($caminho, $empresaId, $limparAntes);
 
-            $msg = "Backup restaurado com sucesso a partir do servidor! {$resultado['total_statements']} comandos processados em {$resultado['total_tabelas']} tabelas para a sua empresa.";
+            $extra = $resultado['ids_remapeados'] > 0
+                ? " ({$resultado['ids_remapeados']} registro(s) receberam novo ID automaticamente para não conflitar com outras empresas)"
+                : '';
+            $msg = "Backup restaurado com sucesso a partir do servidor! {$resultado['total_statements']} comandos processados em {$resultado['total_tabelas']} tabelas para a sua empresa{$extra}.";
 
             return response()->json(['success' => true, 'message' => $msg]);
         } catch (\Exception $e) {
@@ -395,12 +401,16 @@ class BackupEmpresaController extends Controller
             }
 
             $executados = 0;
+            $idsRemapeados = 0;
             foreach ($statements as $stmt) {
                 // Pula comandos de controle redundantes
                 if (stripos($stmt, 'SET NAMES') === 0 || stripos($stmt, 'SET FOREIGN_KEY_CHECKS') === 0) {
                     continue;
                 }
-                DB::statement($stmt);
+                $remapeou = $this->executarStatementSeguro($stmt, $empresaId);
+                if ($remapeou) {
+                    $idsRemapeados++;
+                }
                 $executados++;
             }
 
@@ -408,7 +418,8 @@ class BackupEmpresaController extends Controller
 
             return [
                 'total_statements' => $executados,
-                'total_tabelas'    => count($tabelasNoBackup)
+                'total_tabelas'    => count($tabelasNoBackup),
+                'ids_remapeados'   => $idsRemapeados,
             ];
         } catch (\Exception $ex) {
             DB::rollBack();
@@ -416,6 +427,150 @@ class BackupEmpresaController extends Controller
         } finally {
             DB::statement('SET FOREIGN_KEY_CHECKS=1;');
         }
+    }
+
+    /**
+     * Executa um statement SQL tratando colisões de chave primária (1062) em ambientes multi-tenant:
+     * - Se o ID em conflito pertence à PRÓPRIA empresa, atualiza o registro.
+     * - Se o ID em conflito pertence a OUTRA empresa, insere sem o ID fixo (AUTO_INCREMENT),
+     *   preservando 100% dos dados das demais empresas.
+     *
+     * @return bool true se houve remapeamento automático de ID
+     */
+    private function executarStatementSeguro(string $stmt, int $empresaId): bool
+    {
+        try {
+            DB::statement($stmt);
+            return false;
+        } catch (\Illuminate\Database\QueryException $e) {
+            $sqlState = $e->errorInfo[0] ?? '';
+            $driverCode = (int) ($e->errorInfo[1] ?? 0);
+
+            if ($sqlState !== '23000' || $driverCode !== 1062) {
+                throw $e;
+            }
+
+            $parsed = $this->parseSimpleInsert($stmt);
+            if (!$parsed) {
+                throw $e;
+            }
+
+            $tabela = $parsed['table'];
+            $dados = $parsed['data'];
+
+            // Garante isolamento estrito da empresa
+            if ($tabela === 'empresas') {
+                return false;
+            }
+
+            // Se o registro existente com o mesmo ID pertence à própria empresa, atualiza
+            if (array_key_exists('id', $dados) && $dados['id'] !== null) {
+                $idExistente = $dados['id'];
+                $donoAtual = DB::table($tabela)->where('id', $idExistente)->value('empresa_id');
+
+                if ($donoAtual !== null && (int) $donoAtual === $empresaId) {
+                    $updateData = $dados;
+                    unset($updateData['id']);
+                    DB::table($tabela)
+                        ->where('id', $idExistente)
+                        ->where('empresa_id', $empresaId)
+                        ->update($updateData);
+                    return false;
+                }
+
+                // O ID pertence a OUTRA empresa: remove `id` e deixa o AUTO_INCREMENT gerar um novo ID livre
+                unset($dados['id']);
+                try {
+                    DB::table($tabela)->insert($dados);
+                    return true;
+                } catch (\Illuminate\Database\QueryException $e2) {
+                    $code2 = (int) ($e2->errorInfo[1] ?? 0);
+                    if ($code2 === 1062) {
+                        // Conflito em índice único secundário: ignora duplicidade mantendo integridade
+                        DB::table($tabela)->insertOrIgnore($dados);
+                        return true;
+                    }
+                    throw $e2;
+                }
+            }
+
+            // Sem coluna `id` (ex: colisão em índice único composto): tenta insertOrIgnore
+            DB::table($tabela)->insertOrIgnore($dados);
+            return true;
+        }
+    }
+
+    /**
+     * Faz o parse de um comando INSERT INTO `tabela` (`c1`, `c2`) VALUES (v1, v2) gerado pelo backup.
+     */
+    private function parseSimpleInsert(string $sql): ?array
+    {
+        if (!preg_match('/^INSERT\s+(?:IGNORE\s+)?INTO\s+[`]?([a-zA-Z0-9_]+)[`]?\s*\(([^)]+)\)\s*VALUES\s*\((.+)\)(?:\s+ON\s+DUPLICATE\s+KEY\s+UPDATE.*)?$/is', trim($sql), $m)) {
+            return null;
+        }
+
+        $table = $m[1];
+        $colsRaw = explode(',', $m[2]);
+        $cols = array_map(fn ($c) => trim($c, " \t\n\r`"), $colsRaw);
+
+        // Parseia valores respeitando aspas simples e escapes (\' e '')
+        $valsStr = trim($m[3]);
+        $vals = [];
+        $len = strlen($valsStr);
+        $buf = '';
+        $inQuote = false;
+        $wasQuoted = false;
+        $escaped = false;
+
+        for ($i = 0; $i < $len; $i++) {
+            $ch = $valsStr[$i];
+            if ($inQuote) {
+                if ($escaped) {
+                    $buf .= $ch;
+                    $escaped = false;
+                } elseif ($ch === '\\') {
+                    $escaped = true;
+                } elseif ($ch === "'") {
+                    if ($i + 1 < $len && $valsStr[$i + 1] === "'") {
+                        $buf .= "'";
+                        $i++;
+                    } else {
+                        $inQuote = false;
+                    }
+                } else {
+                    $buf .= $ch;
+                }
+            } else {
+                if ($ch === "'") {
+                    $inQuote = true;
+                    $wasQuoted = true;
+                } elseif ($ch === ',') {
+                    $vals[] = $this->normalizeParsedSqlValue($buf, $wasQuoted);
+                    $buf = '';
+                    $wasQuoted = false;
+                } elseif (!$wasQuoted && !ctype_space($ch)) {
+                    $buf .= $ch;
+                }
+            }
+        }
+        $vals[] = $this->normalizeParsedSqlValue($buf, $wasQuoted);
+
+        if (count($cols) !== count($vals)) {
+            return null;
+        }
+
+        return [
+            'table' => $table,
+            'data'  => array_combine($cols, $vals),
+        ];
+    }
+
+    private function normalizeParsedSqlValue(string $raw, bool $wasQuoted)
+    {
+        if (!$wasQuoted && strtoupper(trim($raw)) === 'NULL') {
+            return null;
+        }
+        return $raw;
     }
 
     /**

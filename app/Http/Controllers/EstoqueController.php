@@ -139,27 +139,97 @@ class EstoqueController extends Controller
             ->header('Content-Disposition', 'inline; filename="' . $nomeArquivo . '"');
     }
 
-    public function movimentacoes(Request $request){
+    private function buildMovimentacoesQuery(Request $request)
+    {
+        return MovimentacaoProduto::query()
+            ->join('produtos', 'produtos.id', '=', 'movimentacao_produtos.produto_id')
+            ->where('produtos.empresa_id', $request->empresa_id)
+            ->when(!empty($request->produto_id), function ($q) use ($request) {
+                return $q->where('movimentacao_produtos.produto_id', (int) $request->produto_id);
+            })
+            ->when(!empty($request->produto), function ($q) use ($request) {
+                $termo = trim($request->produto);
+                return $q->where(function ($sub) use ($termo) {
+                    $sub->where('produtos.nome', 'LIKE', "%{$termo}%")
+                        ->orWhere('produtos.codigo_barras', 'LIKE', "%{$termo}%")
+                        ->orWhere('produtos.codigo_barras2', 'LIKE', "%{$termo}%")
+                        ->orWhere('produtos.codigo_barras3', 'LIKE', "%{$termo}%")
+                        ->orWhere('produtos.referencia', 'LIKE', "%{$termo}%");
+                });
+            })
+            ->when(!empty($request->tipo), function ($q) use ($request) {
+                return $q->where('movimentacao_produtos.tipo', $request->tipo);
+            })
+            ->when(!empty($request->tipo_transacao), function ($q) use ($request) {
+                return $q->where('movimentacao_produtos.tipo_transacao', $request->tipo_transacao);
+            })
+            ->when(!empty($request->user_id), function ($q) use ($request) {
+                return $q->where('movimentacao_produtos.user_id', (int) $request->user_id);
+            })
+            ->when(!empty($request->local_id), function ($q) use ($request) {
+                return $q->where('movimentacao_produtos.local_id', (int) $request->local_id);
+            })
+            ->when(!empty($request->start_date), function ($q) use ($request) {
+                return $q->whereDate('movimentacao_produtos.created_at', '>=', $request->start_date);
+            })
+            ->when(!empty($request->end_date), function ($q) use ($request) {
+                return $q->whereDate('movimentacao_produtos.created_at', '<=', $request->end_date);
+            })
+            ->select('movimentacao_produtos.*');
+    }
 
-        $query = MovimentacaoProduto::query()
-        ->join('produtos', 'produtos.id', '=', 'movimentacao_produtos.produto_id')
-        ->where('produtos.empresa_id', $request->empresa_id)
-        ->when(!empty($request->produto), function ($q) use ($request) {
-            return $q->where('produtos.nome', 'LIKE', "%$request->produto%");
-        })
-        ->when(!empty($request->tipo), function ($q) use ($request) {
-            return $q->where('movimentacao_produtos.tipo', $request->tipo);
-        })
-        ->when(!empty($request->tipo_transacao), function ($q) use ($request) {
-            return $q->where('movimentacao_produtos.tipo_transacao', $request->tipo_transacao);
-        })
-        ->when(!empty($request->start_date), function ($q) use ($request) {
-            return $q->whereDate('movimentacao_produtos.created_at', '>=', $request->start_date);
-        })
-        ->when(!empty($request->end_date), function ($q) use ($request) {
-            return $q->whereDate('movimentacao_produtos.created_at', '<=', $request->end_date);
-        })
-        ->select('movimentacao_produtos.*');
+    private function applyMovimentacoesSort($query, Request $request)
+    {
+        $sort = $request->get('sort', 'id');
+        $dir = strtolower($request->get('dir', 'desc')) === 'asc' ? 'asc' : 'desc';
+
+        $map = [
+            'id' => 'movimentacao_produtos.id',
+            'data' => 'movimentacao_produtos.created_at',
+            'produto' => 'produtos.nome',
+            'quantidade' => 'movimentacao_produtos.quantidade',
+            'saldo' => 'movimentacao_produtos.estoque_atual',
+        ];
+
+        $col = $map[$sort] ?? 'movimentacao_produtos.id';
+        return $query->orderBy($col, $dir)->orderBy('movimentacao_produtos.id', $dir);
+    }
+
+    public function movimentacoes(Request $request)
+    {
+        $query = $this->buildMovimentacoesQuery($request);
+
+        $stats = [
+            'total' => (clone $query)->count(),
+            'entradas' => (clone $query)->where('movimentacao_produtos.tipo', 'incremento')->sum('movimentacao_produtos.quantidade'),
+            'saidas' => (clone $query)->where('movimentacao_produtos.tipo', 'reducao')->sum('movimentacao_produtos.quantidade'),
+            'ajustes' => (clone $query)->whereIn('movimentacao_produtos.tipo_transacao', ['alteracao_estoque', 'perda', 'estorno'])->count(),
+        ];
+
+        $data = $this->applyMovimentacoesSort((clone $query), $request)
+            ->with(['produto', 'user', 'produtoVariacao', 'localizacao', 'estornadoPor', 'estornoDe'])
+            ->paginate(env("PAGINACAO") ?: 25);
+
+        $usuarios = \App\Models\User::whereHas('empresa', function ($q) use ($request) {
+            $q->where('empresa_id', $request->empresa_id);
+        })->orderBy('name')->get(['id', 'name']);
+
+        $locais = __getLocaisAtivoUsuario();
+
+        $produtoKardex = null;
+        if (!empty($request->produto_id)) {
+            $produtoKardex = Produto::where('empresa_id', $request->empresa_id)
+                ->with('estoque')
+                ->find((int) $request->produto_id);
+        }
+
+        return view('estoque.movimentacoes', compact('data', 'stats', 'usuarios', 'locais', 'produtoKardex'));
+    }
+
+    public function movimentacoesExport(Request $request)
+    {
+        $formato = strtolower($request->get('formato', 'csv'));
+        $query = $this->buildMovimentacoesQuery($request);
 
         $stats = [
             'total' => (clone $query)->count(),
@@ -168,12 +238,82 @@ class EstoqueController extends Controller
             'ajustes' => (clone $query)->where('movimentacao_produtos.tipo_transacao', 'alteracao_estoque')->count(),
         ];
 
-        $data = (clone $query)
-        ->with(['produto', 'user', 'produtoVariacao'])
-        ->orderBy('movimentacao_produtos.id', 'desc')
-        ->paginate(env("PAGINACAO"));
+        $itens = $this->applyMovimentacoesSort((clone $query), $request)
+            ->with(['produto', 'user', 'produtoVariacao', 'localizacao', 'estornadoPor'])
+            ->limit(5000)
+            ->get();
 
-        return view('estoque.movimentacoes', compact('data', 'stats'));
+        if ($formato === 'pdf') {
+            $empresa = \App\Models\Empresa::findOrFail($request->empresa_id);
+            $html = view('estoque.movimentacoes_pdf', [
+                'itens' => $itens,
+                'stats' => $stats,
+                'empresa' => $empresa,
+                'filtros' => $request->all(),
+            ])->render();
+
+            $options = new \Dompdf\Options();
+            $options->set('isRemoteEnabled', true);
+            $options->set('isHtml5ParserEnabled', true);
+
+            $domPdf = new \Dompdf\Dompdf($options);
+            $domPdf->loadHtml($html);
+            $domPdf->setPaper('A4', 'landscape');
+            $domPdf->render();
+
+            $nomeArquivo = 'Movimentacoes_Estoque_' . date('d_m_Y_His') . '.pdf';
+            return response($domPdf->output(), 200)
+                ->header('Content-Type', 'application/pdf')
+                ->header('Content-Disposition', 'inline; filename="' . $nomeArquivo . '"');
+        }
+
+        // Exportação CSV (UTF-8 com BOM para abrir com acentos perfeitos no Excel)
+        $nomeArquivo = 'Movimentacoes_Estoque_' . date('d_m_Y_His') . '.csv';
+        $headers = [
+            'Content-Type' => 'text/csv; charset=UTF-8',
+            'Content-Disposition' => 'attachment; filename="' . $nomeArquivo . '"',
+        ];
+
+        $callback = function () use ($itens) {
+            $out = fopen('php://output', 'w');
+            fwrite($out, "\xEF\xBB\xBF");
+            fputcsv($out, [
+                'Data/Hora', 'Produto', 'Variação', 'Unidade', 'Localização', 'Tipo', 'Origem',
+                'Nº Doc.', 'Saldo Antes', 'Movimento', 'Saldo Após',
+                'Custo Unit.', 'Origem Custo', 'Observação', 'Usuário'
+            ], ';');
+
+            foreach ($itens as $item) {
+                $qtd = (float) $item->quantidade;
+                $apos = (float) $item->estoque_atual;
+                $antes = $item->tipo === 'incremento' ? ($apos - $qtd) : ($apos + $qtd);
+                $sinal = $item->tipo === 'incremento' ? '+' : '-';
+                $unidade = $item->produto ? ($item->produto->unidade ?: 'UN') : 'UN';
+                $custoHist = $item->custo_unitario !== null;
+                $custo = $custoHist ? (float) $item->custo_unitario : ($item->produto ? (float) ($item->produto->valor_compra ?? 0) : 0);
+
+                fputcsv($out, [
+                    __data_pt($item->created_at),
+                    $item->produto ? $item->produto->nome : '--',
+                    $item->produtoVariacao ? $item->produtoVariacao->descricao : '',
+                    $unidade,
+                    $item->localizacao ? $item->localizacao->descricao : '--',
+                    $item->tipo === 'incremento' ? 'Entrada' : 'Saída',
+                    $item->tipoTransacao(),
+                    $item->codigo_transacao > 0 ? '#' . $item->codigo_transacao : '--',
+                    number_format($antes, 3, ',', '.'),
+                    $sinal . number_format($qtd, 3, ',', '.'),
+                    number_format($apos, 3, ',', '.'),
+                    number_format($custo, 2, ',', '.'),
+                    $custoHist ? 'Histórico' : 'Atual Est.',
+                    $item->observacao ?: '',
+                    $item->user ? $item->user->name : '--',
+                ], ';');
+            }
+            fclose($out);
+        };
+
+        return response()->stream($callback, 200, $headers);
     }
 
     public function create()
@@ -222,6 +362,9 @@ class EstoqueController extends Controller
             __createLog(request()->empresa_id, 'Estoque', 'erro', $e->getMessage());
             session()->flash("flash_error", 'Algo deu errado: '. $e->getMessage());
         }
+        if ($request->input('redirect_to') === 'movimentacoes') {
+            return redirect()->route('estoque.movimentacoes');
+        }
         return redirect()->route('estoque.index');
     }
 
@@ -252,6 +395,9 @@ class EstoqueController extends Controller
             __createLog($request->empresa_id, 'Estoque', 'erro', $e->getMessage());
             session()->flash("flash_error", "Algo deu errado: " . $e->getMessage());
         }
+        if ($request->input('redirect_to') === 'movimentacoes') {
+            return redirect()->route('estoque.movimentacoes');
+        }
         return redirect()->route('estoque.index');
     }
 
@@ -262,9 +408,10 @@ class EstoqueController extends Controller
                 'produto_id' => 'required',
                 'tipo' => 'required|in:entrada,saida',
                 'quantidade' => 'required',
+                'observacao' => 'required|string|min:3|max:255',
             ]);
         } catch (\Illuminate\Validation\ValidationException $e) {
-            session()->flash('flash_error', 'Informe o produto, o tipo e a quantidade.');
+            session()->flash('flash_error', 'Informe o produto, o tipo, a quantidade e o motivo/observação (mínimo 3 caracteres).');
             return redirect()->back();
         }
 
@@ -280,6 +427,10 @@ class EstoqueController extends Controller
 
         $produto = Produto::findOrFail($produto_id);
         __validaObjetoEmpresa($produto);
+
+        $tipoTransacao = in_array($request->tipo_transacao, ['alteracao_estoque', 'perda'], true)
+            ? $request->tipo_transacao
+            : 'alteracao_estoque';
 
         try {
             if ($request->tipo == 'entrada') {
@@ -305,7 +456,7 @@ class EstoqueController extends Controller
                 $quantidade,
                 $tipo,
                 0,
-                'alteracao_estoque',
+                $tipoTransacao,
                 \Auth::user()->id,
                 null,
                 $local_id,
@@ -314,7 +465,7 @@ class EstoqueController extends Controller
             );
 
             $acao = $request->tipo == 'entrada' ? 'Entrada' : 'Saída';
-            __createLog($request->empresa_id, 'Estoque', 'cadastrar', $acao . " avulsa - " . $produto->nome . " - quantidade " . $quantidade);
+            __createLog($request->empresa_id, 'Estoque', 'cadastrar', $acao . " avulsa ({$tipoTransacao}) - " . $produto->nome . " - quantidade " . $quantidade);
 
             session()->flash('flash_success', 'Movimentação lançada com sucesso!');
         } catch (\Exception $e) {
@@ -322,7 +473,83 @@ class EstoqueController extends Controller
             session()->flash('flash_error', 'Algo deu errado: ' . $e->getMessage());
         }
 
+        if ($request->input('redirect_to') === 'movimentacoes') {
+            return redirect()->route('estoque.movimentacoes');
+        }
         return redirect()->route('estoque.index');
+    }
+
+    /**
+     * Estorna uma movimentação gerando um lançamento inverso (sem apagar o histórico).
+     */
+    public function estornarMovimentacao(Request $request, $id)
+    {
+        if (!\Auth::user()->can('estoque_edit') && !__isAdmin()) {
+            session()->flash('flash_error', 'Você não tem permissão para estornar movimentações de estoque.');
+            return redirect()->back();
+        }
+
+        $motivo = trim((string) $request->input('motivo', ''));
+        if (mb_strlen($motivo) < 5) {
+            session()->flash('flash_error', 'Informe o motivo do estorno (mínimo 5 caracteres).');
+            return redirect()->back();
+        }
+
+        $mov = MovimentacaoProduto::with('produto')->findOrFail($id);
+        if (!$mov->produto) {
+            session()->flash('flash_error', 'Produto vinculado à movimentação não encontrado.');
+            return redirect()->back();
+        }
+        __validaObjetoEmpresa($mov->produto);
+
+        if ($mov->tipo_transacao === 'estorno') {
+            session()->flash('flash_warning', 'Não é permitido estornar uma movimentação que já é um estorno.');
+            return redirect()->back();
+        }
+
+        $jaEstornada = MovimentacaoProduto::where('estorno_de_id', $mov->id)->exists();
+        if ($jaEstornada) {
+            session()->flash('flash_warning', 'Esta movimentação já foi estornada anteriormente.');
+            return redirect()->back();
+        }
+
+        $localId = $mov->local_id ?: $this->util->localAtual();
+        $qtd = (float) $mov->quantidade;
+        $tipoInverso = $mov->tipo === 'incremento' ? 'reducao' : 'incremento';
+        $obsEstorno = mb_substr("Estorno mov. #{$mov->id}: {$motivo}", 0, 255);
+
+        try {
+            \Illuminate\Support\Facades\DB::transaction(function () use ($mov, $localId, $qtd, $tipoInverso, $obsEstorno) {
+                if ($tipoInverso === 'incremento') {
+                    $this->util->incrementaEstoque($mov->produto_id, $qtd, $mov->produto_variacao_id, $localId);
+                } else {
+                    $this->util->reduzEstoque($mov->produto_id, $qtd, $mov->produto_variacao_id, $localId);
+                }
+
+                $this->util->movimentacaoProduto(
+                    $mov->produto_id,
+                    $qtd,
+                    $tipoInverso,
+                    $mov->codigo_transacao ?: 0,
+                    'estorno',
+                    \Auth::user()->id,
+                    $mov->produto_variacao_id,
+                    $localId,
+                    null,
+                    $obsEstorno,
+                    $mov->custo_unitario,
+                    $mov->id
+                );
+            });
+
+            __createLog($request->empresa_id, 'Estoque', 'editar', "Estorno da mov. #{$mov->id} ({$mov->produto->nome}) - qtd {$qtd} - motivo: {$motivo}");
+            session()->flash('flash_success', "Movimentação #{$mov->id} estornada com sucesso! Um lançamento inverso foi registrado no Kardex.");
+        } catch (\Exception $e) {
+            __createLog($request->empresa_id, 'Estoque', 'erro', 'Erro ao estornar mov. #' . $mov->id . ': ' . $e->getMessage());
+            session()->flash('flash_error', 'Erro ao estornar movimentação: ' . $e->getMessage());
+        }
+
+        return redirect()->back();
     }
 
     public function update(Request $request, $id){
@@ -389,6 +616,9 @@ class EstoqueController extends Controller
             // die;
             __createLog($request->empresa_id, 'Estoque', 'erro', $e->getMessage());
             session()->flash("flash_error", "Algo deu errado: " . $e->getMessage());
+        }
+        if ($request->input('redirect_to') === 'movimentacoes') {
+            return redirect()->route('estoque.movimentacoes');
         }
         return redirect()->route('estoque.index');
     }

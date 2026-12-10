@@ -560,6 +560,8 @@ Route::middleware(['authh', 'validaEmpresa'])->group(function () {
         Route::resource('estoque', 'EstoqueController');
         Route::get('estoque-relatorio-pdf', 'EstoqueController@relatorioPdf')->name('estoque.relatorio-pdf');
         Route::get('estoque-movimentacoes', 'EstoqueController@movimentacoes')->name('estoque.movimentacoes');
+        Route::get('estoque-movimentacoes-export', 'EstoqueController@movimentacoesExport')->name('estoque.movimentacoes-export');
+        Route::post('estoque-movimentacoes/{id}/estornar', 'EstoqueController@estornarMovimentacao')->name('estoque.movimentacoes-estornar');
         Route::post('estoque-ajuste', 'EstoqueController@ajuste')->name('estoque.ajuste');
         Route::get('estoque-localizacao-define/{id}', 'EstoqueLocalizacaoController@define')->name('estoque-localizacao.define');
         Route::put('estoque-localizacao-store/{id}', 'EstoqueLocalizacaoController@store')->name('estoque-localizacao.store');

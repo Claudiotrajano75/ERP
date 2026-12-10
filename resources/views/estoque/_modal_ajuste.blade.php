@@ -3,6 +3,7 @@
         <div class="modal-content">
             <form method="post" action="{{ route('estoque.ajuste') }}">
                 @csrf
+                <input type="hidden" name="redirect_to" value="{{ $redirect_to ?? '' }}">
                 <div class="modal-header">
                     <h5 class="modal-title" id="modal_estoque_ajuste_label">
                         <i class="ri-swap-line me-1"></i> Entrada / Saída de Estoque
@@ -12,11 +13,19 @@
 
                 <div class="modal-body">
                     <div class="row g-3">
-                        <div class="col-12">
+                        <div class="col-md-6 col-12">
                             <label class="form-label mb-1">Tipo <span class="text-danger">*</span></label>
                             <select name="tipo" class="form-select" required>
-                                <option value="entrada">Entrada (adicionar ao estoque)</option>
-                                <option value="saida">Saída (remover do estoque)</option>
+                                <option value="entrada">Entrada (adicionar)</option>
+                                <option value="saida">Saída (remover)</option>
+                            </select>
+                        </div>
+
+                        <div class="col-md-6 col-12">
+                            <label class="form-label mb-1">Natureza <span class="text-danger">*</span></label>
+                            <select name="tipo_transacao" class="form-select" required>
+                                <option value="alteracao_estoque">Ajuste de Inventário / Manual</option>
+                                <option value="perda">Perda / Quebra / Consumo</option>
                             </select>
                         </div>
 
@@ -43,8 +52,8 @@
                         @endif
 
                         <div class="col-12">
-                            <label class="form-label mb-1">Observação</label>
-                            <textarea name="observacao" class="form-control" rows="2" maxlength="255" placeholder="Ex.: perda, consumo interno, ajuste de inventário..."></textarea>
+                            <label class="form-label mb-1">Observação / Motivo <span class="text-danger">*</span></label>
+                            <textarea name="observacao" class="form-control" rows="2" maxlength="255" minlength="3" required placeholder="Ex.: perda, consumo interno, ajuste de inventário..."></textarea>
                         </div>
                     </div>
                 </div>

@@ -180,11 +180,18 @@ class EstoqueUtil
     }
 
     public function movimentacaoProduto($produto_id, $quantidade, $tipo, $codigo_transacao, $tipo_transacao, $user_id,
-        $produto_variacao_id = null, $local_id = null, $estoque_atual = null, $observacao = null){
+        $produto_variacao_id = null, $local_id = null, $estoque_atual = null, $observacao = null,
+        $custo_unitario = null, $estorno_de_id = null){
+
+        $localResolvido = $local_id ?: $this->localAtual();
 
         if ($estoque_atual === null) {
-            $estoque = $this->estoqueParaMovimentacao($produto_id, $produto_variacao_id, $local_id);
+            $estoque = $this->estoqueParaMovimentacao($produto_id, $produto_variacao_id, $localResolvido);
             $estoque_atual = $estoque ? $estoque->quantidade : 0;
+        }
+
+        if ($custo_unitario === null) {
+            $custo_unitario = Produto::where('id', $produto_id)->value('valor_compra');
         }
 
         $dados = [
@@ -195,16 +202,17 @@ class EstoqueUtil
             'tipo_transacao' => $tipo_transacao,
             'produto_variacao_id' => $produto_variacao_id,
             'user_id' => $user_id,
-            'estoque_atual' => $estoque_atual
+            'estoque_atual' => $estoque_atual,
+            'custo_unitario' => $custo_unitario !== null ? (float) $custo_unitario : null,
+            'local_id' => $localResolvido ?: null,
+            'estorno_de_id' => $estorno_de_id ?: null,
         ];
 
-        // Só referencia a coluna de observação quando houver valor, mantendo
-        // compatibilidade caso a migration ainda não tenha sido executada.
         if ($observacao !== null && $observacao !== '') {
             $dados['observacao'] = $observacao;
         }
 
-        MovimentacaoProduto::create($dados);
+        return MovimentacaoProduto::create($dados);
     }
 
 }

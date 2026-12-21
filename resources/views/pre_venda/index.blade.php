@@ -316,6 +316,22 @@
 .modulo-empty { padding: 48px 20px; text-align: center; }
 .modulo-empty i { font-size: 44px; color: #cbd5e1; margin-bottom: 10px; display: block; }
 .modulo-empty p { color: #94a3b8; font-size: 14px; margin: 0; }
+
+/* ─── Barra Ao Vivo (Auto-Refresh Inteligente) ─── */
+.pv-live-bar { display: inline-flex; align-items: center; gap: 6px; background: #ffffff; border: 1px solid #dcdce9; border-radius: 10px; padding: 4px 10px; color: #334155; font-size: 12px; box-shadow: 0 1px 3px rgba(15,23,42,.06); }
+.pv-live-dot { width: 8px; height: 8px; border-radius: 50%; background: #22c55e; display: inline-block; box-shadow: 0 0 0 0 rgba(34,197,94,.7); animation: pvPulse 1.8s infinite; flex-shrink: 0; }
+.pv-live-dot.paused { background: #94a3b8; animation: none; box-shadow: none; }
+.pv-live-dot.error { background: #f59e0b; animation: none; }
+@keyframes pvPulse { 0% { box-shadow: 0 0 0 0 rgba(34,197,94,.7); } 70% { box-shadow: 0 0 0 7px rgba(34,197,94,0); } 100% { box-shadow: 0 0 0 0 rgba(34,197,94,0); } }
+.pv-live-btn { background: #f1f5f9; border: 1px solid #e2e8f0; color: #334155; width: 28px; height: 28px; border-radius: 7px; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; transition: all .15s; padding: 0; font-size: 14px; }
+.pv-live-btn:hover { background: #4f46e5; border-color: #4f46e5; color: #ffffff; }
+.pv-live-select { background: #f8fafc; color: #1e293b; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 11.5px; font-weight: 600; padding: 2px 6px; height: 28px; cursor: pointer; }
+.pv-live-select option { color: #0f172a; background: #fff; }
+#pv-live-time { color: #64748b; }
+.pv-spin { animation: pvSpin .7s linear infinite; }
+@keyframes pvSpin { to { transform: rotate(360deg); } }
+tr.row-novo-pedido { animation: pvNewRow 4.5s ease-out; }
+@keyframes pvNewRow { 0% { background-color: #bbf7d0; } 35% { background-color: #dcfce7; } 100% { background-color: transparent; } }
 </style>
 @endsection
 
@@ -336,7 +352,41 @@
                             Visualize, filtre e gerencie pré-vendas antes de finalizá-las como NFe ou NFCe.
                         </p>
                     </div>
-                    <div>
+                    <div class="d-flex flex-wrap align-items-center gap-2">
+                        @php
+                            $temFiltroAtivo = request()->filled('cliente_id')
+                                || request()->filled('codigo')
+                                || request()->filled('start_date')
+                                || request()->filled('end_date')
+                                || (request()->has('status') && request('status') !== '' && request('status') !== null)
+                                || request()->filled('local_id');
+                        @endphp
+                        <button type="button" class="dash-btn dash-btn-light" data-bs-toggle="collapse" data-bs-target="#collapseFiltroPreVenda" aria-expanded="{{ $temFiltroAtivo ? 'true' : 'false' }}" aria-controls="collapseFiltroPreVenda">
+                            <i class="ri-filter-3-line"></i>
+                            <span>Filtros</span>
+                            @if($temFiltroAtivo)
+                                <span class="badge bg-primary rounded-pill ms-1">Ativo</span>
+                            @endif
+                        </button>
+                        <div class="pv-live-bar" id="pv-live-bar" title="Atualização automática de novas pré-vendas">
+                            <span class="pv-live-dot" id="pv-live-dot"></span>
+                            <span class="fw-semibold" id="pv-live-status">Ao vivo</span>
+                            <span class="opacity-75 d-none d-sm-inline" id="pv-live-time" style="font-size:11px;"></span>
+                            <select id="pv-live-interval" class="pv-live-select" title="Intervalo de verificação">
+                                <option value="5000" selected>5s</option>
+                                <option value="10000">10s</option>
+                                <option value="30000">30s</option>
+                            </select>
+                            <button type="button" class="pv-live-btn" id="pv-btn-sound" title="Som de alerta ligado">
+                                <i class="ri-volume-up-line" id="pv-icon-sound"></i>
+                            </button>
+                            <button type="button" class="pv-live-btn" id="pv-btn-toggle" title="Pausar atualização automática">
+                                <i class="ri-pause-line" id="pv-icon-toggle"></i>
+                            </button>
+                            <button type="button" class="pv-live-btn" id="pv-btn-refresh" title="Atualizar agora">
+                                <i class="ri-refresh-line" id="pv-icon-refresh"></i>
+                            </button>
+                        </div>
                         @can('pre_venda_create')
                         <a href="{{ route('pre-venda.create') }}" class="dash-btn dash-btn-primary">
                             <i class="ri-add-circle-line"></i> Nova Pré-venda
@@ -355,7 +405,7 @@
                         <div class="stat-card stat-indigo">
                             <div>
                                 <div class="stat-label">Total de Pré-vendas</div>
-                                <div class="stat-value mt-1">{{ $stats['total_pedidos'] }}</div>
+                                <div class="stat-value mt-1" id="kpi-total-pedidos">{{ $stats['total_pedidos'] }}</div>
                             </div>
                             <i class="ri-file-list-3-line stat-icon"></i>
                         </div>
@@ -364,7 +414,7 @@
                         <div class="stat-card stat-green">
                             <div>
                                 <div class="stat-label">Recebidas (Finalizadas)</div>
-                                <div class="stat-value mt-1">{{ $stats['total_recebidas'] }}</div>
+                                <div class="stat-value mt-1" id="kpi-total-recebidas">{{ $stats['total_recebidas'] }}</div>
                             </div>
                             <i class="ri-checkbox-circle-line stat-icon"></i>
                         </div>
@@ -373,7 +423,7 @@
                         <div class="stat-card stat-amber">
                             <div>
                                 <div class="stat-label">Pendentes</div>
-                                <div class="stat-value mt-1">{{ $stats['total_pendentes'] }}</div>
+                                <div class="stat-value mt-1" id="kpi-total-pendentes">{{ $stats['total_pendentes'] }}</div>
                             </div>
                             <i class="ri-time-line stat-icon"></i>
                         </div>
@@ -382,7 +432,7 @@
                         <div class="stat-card stat-purple">
                             <div>
                                 <div class="stat-label">Faturamento Total</div>
-                                <div class="stat-value mt-1">R$ {{ __moeda($stats['total_faturamento']) }}</div>
+                                <div class="stat-value mt-1" id="kpi-total-faturamento">R$ {{ __moeda($stats['total_faturamento']) }}</div>
                             </div>
                             <i class="ri-money-dollar-circle-line stat-icon"></i>
                         </div>
@@ -390,7 +440,8 @@
                 </div>
                 @endif
 
-                <!-- ═══ FILTROS DE BUSCA PREMIUM ═══ -->
+                <!-- ═══ FILTROS DE BUSCA PREMIUM (COLAPSÁVEL) ═══ -->
+                <div class="collapse {{ $temFiltroAtivo ? 'show' : '' }}" id="collapseFiltroPreVenda">
                 <div class="modulo-glass-filter-premium">
                     <div class="filtro-premium-header">
                         <h5 class="filtro-premium-title">
@@ -444,6 +495,7 @@
                     </div>
                     {!!Form::close()!!}
                 </div>
+                </div>
 
                 <!-- ═══ TABELA DE PRÉ-VENDAS ═══ -->
                 <div class="tb-wrap mb-4">
@@ -462,255 +514,8 @@
                                     <th class="text-center" style="width: 120px;">Status</th>
                                 </tr>
                             </thead>
-                            <tbody>
-                                @forelse($data as $item)
-                                    <tr @can('nfce_create') class="clickable" ondblclick="finalizar('{{$item->id}}')" @endcan>
-                                        {{-- 1ª Coluna: AÇÕES (Dropdown de Ações + Botão Finalizar ao lado direito) --}}
-                                        <td class="text-center" style="white-space: nowrap;">
-                                            <div class="d-inline-flex align-items-center justify-content-center gap-1">
-                                                <form action="{{ route('pre-venda.destroy', $item->id) }}" method="post" id="form-{{$item->id}}" class="m-0 d-inline">
-                                                    @method('delete')
-                                                    @csrf
-                                                    <div class="dropdown dropdown-action-menu d-inline-block">
-                                                        <button type="button" class="btn btn-action-trigger" data-bs-toggle="dropdown" aria-expanded="false" title="Opções">
-                                                            <i class="ri-more-2-fill"></i>
-                                                        </button>
-                                                        <ul class="dropdown-menu dropdown-menu-start action-dropdown-card shadow-lg">
-
-                                                        {{-- Imprimir Não Fiscal (Térmica IP) --}}
-                                                        <li>
-                                                            <a class="dropdown-item action-menu-item" href="javascript:void(0)" onclick="PrintThermal.imprimir('prevenda', {{$item->id}}, '{{ route('pre-venda.imprimir', [$item->codigo]) }}')">
-                                                                <div class="action-item-icon icon-primary">
-                                                                    <i class="ri-printer-line"></i>
-                                                                </div>
-                                                                <div class="action-item-content">
-                                                                    <span class="action-item-title">Imprimir Não Fiscal</span>
-                                                                    <span class="action-item-desc">Enviar direto p/ impressora IP</span>
-                                                                </div>
-                                                            </a>
-                                                        </li>
-
-                                                        {{-- Cupom Não Fiscal (PDF) --}}
-                                                        <li>
-                                                            <a class="dropdown-item action-menu-item" target="_blank" href="{{ route('pre-venda.imprimir', [$item->codigo]) }}">
-                                                                <div class="action-item-icon icon-info">
-                                                                    <i class="ri-file-text-line"></i>
-                                                                </div>
-                                                                <div class="action-item-content">
-                                                                    <span class="action-item-title">Cupom Não Fiscal (PDF)</span>
-                                                                    <span class="action-item-desc">Abrir PDF no navegador</span>
-                                                                </div>
-                                                            </a>
-                                                        </li>
-
-                                                        <li><hr class="dropdown-divider my-1"></li>
-
-                                                        {{-- Finalizar Pré-venda --}}
-                                                        @if($item->status == 1)
-                                                            @can('nfce_create')
-                                                            <li>
-                                                                <a class="dropdown-item action-menu-item" href="javascript:void(0)" onclick="finalizar('{{$item->id}}')">
-                                                                    <div class="action-item-icon icon-success">
-                                                                        <i class="ri-checkbox-circle-fill"></i>
-                                                                    </div>
-                                                                    <div class="action-item-content">
-                                                                        <span class="action-item-title text-success">Finalizar Pré-venda</span>
-                                                                        <span class="action-item-desc">Faturar como NFe ou NFCe</span>
-                                                                    </div>
-                                                                </a>
-                                                            </li>
-                                                            <li><hr class="dropdown-divider my-1"></li>
-                                                            @endcan
-                                                        @endif
-
-                                                        {{-- Histórico de Auditoria --}}
-                                                        @can('pre_venda_view')
-                                                        <li>
-                                                            <a class="dropdown-item action-menu-item" href="{{ route('pre-venda.auditoria', $item->id) }}">
-                                                                <div class="action-item-icon icon-info">
-                                                                    <i class="ri-history-line"></i>
-                                                                </div>
-                                                                <div class="action-item-content">
-                                                                    <span class="action-item-title">Histórico / Auditoria</span>
-                                                                    <span class="action-item-desc">Registro de alterações</span>
-                                                                </div>
-                                                            </a>
-                                                        </li>
-                                                        @endcan
-
-                                                        {{-- Editar Pré-venda --}}
-                                                        @if($item->status == 1)
-                                                            @can('pre_venda_edit')
-                                                            <li>
-                                                                <a class="dropdown-item action-menu-item" href="{{ route('pre-venda.edit', $item->id) }}">
-                                                                    <div class="action-item-icon icon-warning">
-                                                                        <i class="ri-pencil-line"></i>
-                                                                    </div>
-                                                                    <div class="action-item-content">
-                                                                        <span class="action-item-title">Editar Pré-venda</span>
-                                                                        <span class="action-item-desc">Modificar itens e valores</span>
-                                                                    </div>
-                                                                </a>
-                                                            </li>
-                                                            @endcan
-                                                        @endif
-
-                                                        {{-- Visualizar / Imprimir Venda Finalizada (NFe) --}}
-                                                        @if($item->status == 0 && $item->venda_id != null && $item->tipo_finalizado == 'nfe')
-                                                            <li>
-                                                                <a class="dropdown-item action-menu-item" href="{{ route('nfe.show', $item->venda_id) }}">
-                                                                    <div class="action-item-icon icon-primary">
-                                                                        <i class="ri-eye-line"></i>
-                                                                    </div>
-                                                                    <div class="action-item-content">
-                                                                        <span class="action-item-title">Ver NF-e</span>
-                                                                        <span class="action-item-desc">Visualizar venda gerada</span>
-                                                                    </div>
-                                                                </a>
-                                                            </li>
-                                                            <li>
-                                                                <a class="dropdown-item action-menu-item" target="_blank" href="{{ route('nfe.imprimir', [$item->venda_id]) }}">
-                                                                    <div class="action-item-icon icon-purple">
-                                                                        <i class="ri-printer-line"></i>
-                                                                    </div>
-                                                                    <div class="action-item-content">
-                                                                        <span class="action-item-title">Imprimir Pedido</span>
-                                                                        <span class="action-item-desc">Espelho do pedido</span>
-                                                                    </div>
-                                                                </a>
-                                                            </li>
-                                                        @endif
-
-                                                        {{-- Visualizar / Imprimir Venda Finalizada (NFCe) --}}
-                                                        @if($item->status == 0 && $item->venda_id != null && $item->tipo_finalizado == 'nfce')
-                                                            <li>
-                                                                <a class="dropdown-item action-menu-item" href="{{ route('nfce.show', $item->venda_id) }}">
-                                                                    <div class="action-item-icon icon-primary">
-                                                                        <i class="ri-eye-line"></i>
-                                                                    </div>
-                                                                    <div class="action-item-content">
-                                                                        <span class="action-item-title">Ver NFC-e</span>
-                                                                        <span class="action-item-desc">Visualizar cupom gerado</span>
-                                                                    </div>
-                                                                </a>
-                                                            </li>
-                                                            <li>
-                                                                <a class="dropdown-item action-menu-item" href="javascript:void(0)" onclick="PrintThermal.imprimir('cupom', {{$item->venda_id}}, '{{ route('frontbox.imprimir-nao-fiscal', [$item->venda_id]) }}')">
-                                                                    <div class="action-item-icon icon-teal">
-                                                                        <i class="ri-printer-line"></i>
-                                                                    </div>
-                                                                    <div class="action-item-content">
-                                                                        <span class="action-item-title">Imprimir Térmica</span>
-                                                                        <span class="action-item-desc">Cupom não fiscal</span>
-                                                                    </div>
-                                                                </a>
-                                                            </li>
-                                                            @if($item->nfce && $item->nfce->estado == 'aprovado')
-                                                            <li>
-                                                                <a class="dropdown-item action-menu-item" target="_blank" href="{{ route('nfce.imprimir', [$item->venda_id]) }}">
-                                                                    <div class="action-item-icon icon-success">
-                                                                        <i class="ri-printer-fill"></i>
-                                                                    </div>
-                                                                    <div class="action-item-content">
-                                                                        <span class="action-item-title">Imprimir NFC-e</span>
-                                                                        <span class="action-item-desc">DANFCE fiscal aprovado</span>
-                                                                    </div>
-                                                                </a>
-                                                            </li>
-                                                            @endif
-                                                        @endif
-
-                                                        {{-- Excluir Pré-venda --}}
-                                                        @if($item->status == 1)
-                                                            @can('pre_venda_delete')
-                                                            <li><hr class="dropdown-divider my-1"></li>
-                                                            <li>
-                                                                <button type="button" class="dropdown-item action-menu-item btn-delete text-danger w-100 border-0 bg-transparent">
-                                                                    <div class="action-item-icon icon-danger">
-                                                                        <i class="ri-delete-bin-line"></i>
-                                                                    </div>
-                                                                    <div class="action-item-content">
-                                                                        <span class="action-item-title text-danger">Excluir Pré-venda</span>
-                                                                        <span class="action-item-desc text-danger-emphasis">Remover registro</span>
-                                                                    </div>
-                                                                </button>
-                                                            </li>
-                                                            @endcan
-                                                        @endif
-
-                                                    </ul>
-                                                </div>
-                                            </form>
-
-                                            {{-- Botão Finalizar ao lado DIREITO das Ações --}}
-                                            @if($item->status == 1)
-                                                @can('nfce_create')
-                                                    <button type="button" class="btn-finalizar-destaque" onclick="finalizar('{{$item->id}}')" title="Finalizar Pré-venda">
-                                                        <i class="ri-checkbox-circle-fill"></i>
-                                                        <span>Finalizar</span>
-                                                    </button>
-                                                @endcan
-                                            @endif
-                                            </div>
-                                        </td>
-
-                                        {{-- 2ª Coluna: Cliente com Ícone e CPF/CNPJ --}}
-                                        <td>
-                                            <div class="d-flex align-items-center gap-2">
-                                                <div class="user-avatar">
-                                                    <i class="ri-user-line"></i>
-                                                </div>
-                                                <div>
-                                                    <span class="fw-bold text-dark d-block fs-13">
-                                                        {{ $item->cliente_id ? $item->cliente->razao_social : 'Consumidor Final' }}
-                                                    </span>
-                                                    <span class="text-muted fs-11">
-                                                        {{ $item->cliente ? $item->cliente->cpf_cnpj : '--' }}
-                                                    </span>
-                                                </div>
-                                            </div>
-                                        </td>
-
-                                        {{-- Local (se multi-local) --}}
-                                        @if(__countLocalAtivo() > 1)
-                                            <td>
-                                                <span class="badge bg-primary-subtle text-primary border border-primary-subtle px-2 py-1 fs-12">
-                                                    {{ $item->localizacao->descricao ?? '--' }}
-                                                </span>
-                                            </td>
-                                        @endif
-
-                                        {{-- Data Cadastro --}}
-                                        <td class="text-muted fs-12">{{ __data_pt($item->created_at) }}</td>
-
-                                        {{-- Valor Total --}}
-                                        <td>
-                                            <strong class="text-success" style="font-size: 13.5px;">R$ {{ __moeda($item->valor_total) }}</strong>
-                                        </td>
-
-                                        {{-- Status --}}
-                                        <td class="text-center">
-                                            @if($item->status == 0)
-                                                <span class="modulo-badge modulo-badge-success">
-                                                    <i class="ri-checkbox-circle-fill"></i> Recebida
-                                                </span>
-                                            @else
-                                                <span class="modulo-badge modulo-badge-warning">
-                                                    <i class="ri-time-line"></i> Pendente
-                                                </span>
-                                            @endif
-                                        </td>
-                                    </tr>
-                                @empty
-                                    <tr>
-                                        <td colspan="{{ __countLocalAtivo() > 1 ? 6 : 5 }}">
-                                            <div class="modulo-empty">
-                                                <i class="ri-inbox-2-line"></i>
-                                                <p>Nenhuma pré-venda encontrada.</p>
-                                            </div>
-                                        </td>
-                                    </tr>
-                                @endforelse
+                            <tbody id="pre-venda-tbody">
+                                @include('pre_venda.partials._rows')
                             </tbody>
                         </table>
                     </div>
@@ -719,7 +524,7 @@
                 <!-- ═══ PAGINAÇÃO ═══ -->
                 <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mt-4">
                     <div>
-                        <h5 class="m-0 text-dark fs-14">Total em Pré-vendas: <strong class="text-success fs-16">R$ {{ __moeda($data->sum('valor_total')) }}</strong></h5>
+                        <h5 class="m-0 text-dark fs-14">Total em Pré-vendas: <strong class="text-success fs-16" id="total-pagina-valor">R$ {{ __moeda($data->sum('valor_total')) }}</strong></h5>
                     </div>
                     <div>
                         {!! $data->appends(request()->all())->links() !!}
@@ -736,4 +541,204 @@
 
 @section('js')
 <script src="/js/pre_venda.js?v={{ filemtime(public_path('js/pre_venda.js')) }}"></script>
+<script>
+(function () {
+    const POLL_URL = @json(route('pre-venda.poll'));
+    let currentHash = @json($pollHash ?? '');
+    let currentMaxId = {{ (int) ($pollMaxId ?? 0) }};
+    let timerId = null;
+    let isFetching = false;
+
+    let paused = localStorage.getItem('pv_live_paused') === '1';
+    let soundOn = localStorage.getItem('pv_live_sound') !== '0';
+    let intervalMs = parseInt(localStorage.getItem('pv_live_interval') || '5000', 10);
+    if (![5000, 10000, 30000].includes(intervalMs)) intervalMs = 5000;
+
+    const $dot = $('#pv-live-dot');
+    const $status = $('#pv-live-status');
+    const $time = $('#pv-live-time');
+    const $select = $('#pv-live-interval');
+    const $iconSound = $('#pv-icon-sound');
+    const $iconToggle = $('#pv-icon-toggle');
+    const $iconRefresh = $('#pv-icon-refresh');
+
+    $select.val(String(intervalMs));
+
+    function playNewOrderBeep() {
+        if (!soundOn) return;
+        try {
+            const Ctx = window.AudioContext || window.webkitAudioContext;
+            if (!Ctx) return;
+            const ctx = new Ctx();
+            [880, 1174.66].forEach((freq, idx) => {
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(freq, ctx.currentTime + idx * 0.12);
+                gain.gain.setValueAtTime(0.08, ctx.currentTime + idx * 0.12);
+                gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + idx * 0.12 + 0.18);
+                osc.connect(gain);
+                gain.connect(ctx.destination);
+                osc.start(ctx.currentTime + idx * 0.12);
+                osc.stop(ctx.currentTime + idx * 0.12 + 0.2);
+            });
+        } catch (e) {}
+    }
+
+    function syncControlsUi() {
+        $dot.removeClass('paused error');
+        if (paused) {
+            $dot.addClass('paused');
+            $status.text('Pausado');
+            $iconToggle.removeClass('ri-pause-line').addClass('ri-play-line');
+            $('#pv-btn-toggle').attr('title', 'Retomar atualização automática');
+        } else {
+            $status.text('Ao vivo');
+            $iconToggle.removeClass('ri-play-line').addClass('ri-pause-line');
+            $('#pv-btn-toggle').attr('title', 'Pausar atualização automática');
+        }
+        if (soundOn) {
+            $iconSound.removeClass('ri-volume-mute-line').addClass('ri-volume-up-line');
+            $('#pv-btn-sound').attr('title', 'Som de alerta ligado (clique para silenciar)');
+        } else {
+            $iconSound.removeClass('ri-volume-up-line').addClass('ri-volume-mute-line');
+            $('#pv-btn-sound').attr('title', 'Som silenciado (clique para ativar)');
+        }
+    }
+
+    function devePausarTemporariamente() {
+        if (document.hidden) return true;
+        if ($('.modal.show').length > 0) return true;
+        if ($('.dropdown-menu.show').length > 0) return true;
+        return false;
+    }
+
+    function executarPoll(force) {
+        if (isFetching) return;
+        if (!force && (paused || devePausarTemporariamente())) return;
+
+        isFetching = true;
+        if (force) $iconRefresh.addClass('pv-spin');
+
+        const params = new URLSearchParams(window.location.search);
+        params.set('hash', currentHash);
+        if (force) params.set('force', '1');
+
+        // Usa fetch() nativo para rodar 100% silencioso (sem disparar o spinner global do jQuery ajaxStart)
+        fetch(POLL_URL + '?' + params.toString(), {
+            method: 'GET',
+            headers: {
+                'Accept': 'application/json',
+                'X-Requested-With': 'XMLHttpRequest'
+            },
+            credentials: 'same-origin'
+        })
+        .then(function (resp) {
+            if (!resp.ok) throw new Error('HTTP ' + resp.status);
+            return resp.json();
+        })
+        .then(function (res) {
+            $dot.removeClass('error');
+            if (!paused) $status.text('Ao vivo');
+            if (res && res.checked_at) {
+                $time.text(res.checked_at);
+            }
+            if (res && res.changed) {
+                const prevMaxId = currentMaxId;
+                currentHash = res.hash || currentHash;
+                currentMaxId = parseInt(res.max_id || 0, 10);
+
+                if (res.stats) {
+                    $('#kpi-total-pedidos').text(res.stats.total_pedidos);
+                    $('#kpi-total-recebidas').text(res.stats.total_recebidas);
+                    $('#kpi-total-pendentes').text(res.stats.total_pendentes);
+                    $('#kpi-total-faturamento').text(res.stats.total_faturamento_fmt);
+                }
+                if (res.total_pagina_fmt) {
+                    $('#total-pagina-valor').text(res.total_pagina_fmt);
+                }
+                if (typeof res.html === 'string') {
+                    $('#pre-venda-tbody').html(res.html);
+                }
+
+                if (!force && prevMaxId > 0 && currentMaxId > prevMaxId) {
+                    let novosCount = 0;
+                    $('#pre-venda-tbody tr[data-prevenda-id]').each(function () {
+                        const id = parseInt($(this).attr('data-prevenda-id'), 10);
+                        if (id > prevMaxId) {
+                            $(this).addClass('row-novo-pedido');
+                            novosCount++;
+                        }
+                    });
+                    playNewOrderBeep();
+                    if (typeof toastr !== 'undefined') {
+                        toastr.info(
+                            novosCount > 1
+                                ? novosCount + ' novas pré-vendas recebidas no caixa!'
+                                : 'Nova pré-venda recebida no caixa!',
+                            'Pré-venda em Tempo Real'
+                        );
+                    }
+                }
+            }
+        })
+        .catch(function () {
+            if (!paused) {
+                $dot.addClass('error');
+                $status.text('Reconectando...');
+            }
+        })
+        .finally(function () {
+            isFetching = false;
+            $iconRefresh.removeClass('pv-spin');
+        });
+    }
+
+    function reiniciarTimer() {
+        if (timerId) clearInterval(timerId);
+        if (!paused) {
+            timerId = setInterval(() => executarPoll(false), intervalMs);
+        }
+    }
+
+    $('#pv-btn-toggle').on('click', function () {
+        paused = !paused;
+        localStorage.setItem('pv_live_paused', paused ? '1' : '0');
+        syncControlsUi();
+        reiniciarTimer();
+        if (!paused) executarPoll(false);
+    });
+
+    $('#pv-btn-sound').on('click', function () {
+        soundOn = !soundOn;
+        localStorage.setItem('pv_live_sound', soundOn ? '1' : '0');
+        syncControlsUi();
+        if (soundOn) playNewOrderBeep();
+    });
+
+    $('#pv-btn-refresh').on('click', function () {
+        executarPoll(true);
+    });
+
+    $select.on('change', function () {
+        intervalMs = parseInt($(this).val(), 10) || 5000;
+        localStorage.setItem('pv_live_interval', String(intervalMs));
+        reiniciarTimer();
+    });
+
+    document.addEventListener('visibilitychange', function () {
+        if (!document.hidden && !paused) {
+            executarPoll(false);
+        }
+    });
+
+    // Ao fechar o modal de finalização, checa imediatamente se houve mudança
+    $(document).on('hidden.bs.modal', '#finalizar_pre_venda', function () {
+        if (!paused) setTimeout(() => executarPoll(false), 400);
+    });
+
+    syncControlsUi();
+    reiniciarTimer();
+})();
+</script>
 @endsection

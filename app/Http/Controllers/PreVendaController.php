@@ -28,58 +28,136 @@ class PreVendaController extends Controller
     {
         $this->middleware('permission:pre_venda_create', ['only' => ['create', 'store']]);
         $this->middleware('permission:pre_venda_edit', ['only' => ['edit', 'update']]);
-        $this->middleware('permission:pre_venda_view', ['only' => ['show', 'index']]);
+        $this->middleware('permission:pre_venda_view', ['only' => ['show', 'index', 'poll']]);
         $this->middleware('permission:pre_venda_delete', ['only' => ['destroy']]);
     }
 
-    public function index(Request $request)
+    private function buildIndexQuery(Request $request)
     {
-
         $locais = __getLocaisAtivoUsuario();
         $locais = $locais->pluck(['id']);
 
         $start_date = $request->get('start_date');
         $end_date = $request->get('end_date');
         $cliente_id = $request->get('cliente_id');
+        $codigo = trim((string) $request->get('codigo', ''));
         $status = $request->get('status');
         $local_id = $request->get('local_id');
 
-        $baseQuery = PreVenda::where('empresa_id', request()->empresa_id)
-        ->when(!empty($cliente_id), function ($query) use ($cliente_id) {
-            return $query->where('cliente_id', $cliente_id);
-        })
-        ->when(!empty($start_date), function ($query) use ($start_date) {
-            return $query->whereDate('created_at', '>=', $start_date);
-        })
-        ->when(!empty($end_date), function ($query) use ($end_date) {
-            return $query->whereDate('created_at', '<=', $end_date);
-        })
-        ->when(!empty($status), function ($query) use ($status) {
-            if ($status == -1) {
-                return $query->where('status', '!=', 1);
-            } else {
-                return $query->where('status', $status);
-            }
-        })
-        ->when($local_id, function ($query) use ($local_id) {
-            return $query->where('local_id', $local_id);
-        })
-        ->when(!$local_id, function ($query) use ($locais) {
-            return $query->whereIn('local_id', $locais);
-        });
+        return PreVenda::where('empresa_id', request()->empresa_id)
+            ->when(!empty($cliente_id), function ($query) use ($cliente_id) {
+                return $query->where('cliente_id', $cliente_id);
+            })
+            ->when($codigo !== '', function ($query) use ($codigo) {
+                return $query->where(function ($sub) use ($codigo) {
+                    $sub->where('codigo', 'like', "%{$codigo}%")
+                        ->orWhere('id', $codigo);
+                });
+            })
+            ->when(!empty($start_date), function ($query) use ($start_date) {
+                return $query->whereDate('created_at', '>=', $start_date);
+            })
+            ->when(!empty($end_date), function ($query) use ($end_date) {
+                return $query->whereDate('created_at', '<=', $end_date);
+            })
+            ->when($status !== null && $status !== '', function ($query) use ($status) {
+                if ($status == -1) {
+                    return $query->where('status', '!=', 1);
+                } else {
+                    return $query->where('status', (int) $status);
+                }
+            })
+            ->when($local_id, function ($query) use ($local_id) {
+                return $query->where('local_id', $local_id);
+            })
+            ->when(!$local_id, function ($query) use ($locais) {
+                return $query->whereIn('local_id', $locais);
+            });
+    }
 
-        $stats = [
-            'total_pedidos'   => (clone $baseQuery)->count(),
-            'total_recebidas' => (clone $baseQuery)->where('status', 0)->count(),
-            'total_pendentes' => (clone $baseQuery)->where('status', 1)->count(),
-            'total_faturamento'=> (clone $baseQuery)->sum('valor_total'),
+    private function calcularAssinatura($baseQuery): array
+    {
+        $agg = (clone $baseQuery)
+            ->selectRaw('COUNT(*) as total, COALESCE(MAX(id), 0) as max_id, MAX(updated_at) as max_updated, COALESCE(SUM(CASE WHEN status = 1 THEN 1 ELSE 0 END), 0) as pendentes, COALESCE(SUM(valor_total), 0) as faturamento')
+            ->first();
+
+        $hash = md5(implode('|', [
+            $agg->total ?? 0,
+            $agg->max_id ?? 0,
+            $agg->max_updated ?? '',
+            $agg->pendentes ?? 0,
+            number_format((float) ($agg->faturamento ?? 0), 2, '.', ''),
+        ]));
+
+        return [
+            'hash' => $hash,
+            'max_id' => (int) ($agg->max_id ?? 0),
+            'stats' => [
+                'total_pedidos'     => (int) ($agg->total ?? 0),
+                'total_pendentes'   => (int) ($agg->pendentes ?? 0),
+                'total_recebidas'   => max(0, (int) ($agg->total ?? 0) - (int) ($agg->pendentes ?? 0)),
+                'total_faturamento' => (float) ($agg->faturamento ?? 0),
+            ],
         ];
+    }
+
+    public function index(Request $request)
+    {
+        $baseQuery = $this->buildIndexQuery($request);
+        $sig = $this->calcularAssinatura($baseQuery);
+
+        $stats = $sig['stats'];
+        $pollHash = $sig['hash'];
+        $pollMaxId = $sig['max_id'];
 
         $data = (clone $baseQuery)
-        ->orderBy('id', 'desc')
-        ->paginate(env("PAGINACAO"));
+            ->with(['cliente', 'localizacao', 'nfce'])
+            ->orderBy('id', 'desc')
+            ->paginate(env("PAGINACAO"));
 
-        return view('pre_venda.index', compact('data', 'stats'));
+        return view('pre_venda.index', compact('data', 'stats', 'pollHash', 'pollMaxId'));
+    }
+
+    /**
+     * Endpoint leve de Smart Polling AJAX para atualização automática em tempo real no caixa.
+     */
+    public function poll(Request $request)
+    {
+        $baseQuery = $this->buildIndexQuery($request);
+        $sig = $this->calcularAssinatura($baseQuery);
+        $hashAnterior = (string) $request->get('hash', '');
+        $forcar = $request->boolean('force', false);
+
+        if (!$forcar && $hashAnterior !== '' && hash_equals($sig['hash'], $hashAnterior)) {
+            return response()->json([
+                'changed' => false,
+                'hash' => $sig['hash'],
+                'max_id' => $sig['max_id'],
+                'checked_at' => now()->format('H:i:s'),
+            ]);
+        }
+
+        $data = (clone $baseQuery)
+            ->with(['cliente', 'localizacao', 'nfce'])
+            ->orderBy('id', 'desc')
+            ->paginate(env("PAGINACAO"));
+
+        $html = view('pre_venda.partials._rows', compact('data'))->render();
+
+        return response()->json([
+            'changed' => true,
+            'hash' => $sig['hash'],
+            'max_id' => $sig['max_id'],
+            'stats' => [
+                'total_pedidos' => $sig['stats']['total_pedidos'],
+                'total_recebidas' => $sig['stats']['total_recebidas'],
+                'total_pendentes' => $sig['stats']['total_pendentes'],
+                'total_faturamento_fmt' => 'R$ ' . __moeda($sig['stats']['total_faturamento']),
+            ],
+            'total_pagina_fmt' => 'R$ ' . __moeda($data->sum('valor_total')),
+            'html' => $html,
+            'checked_at' => now()->format('H:i:s'),
+        ]);
     }
 
 
@@ -161,38 +239,55 @@ class PreVendaController extends Controller
                 'codigo' => Str::random(8)
             ]);
 
-            $preVenda = PreVenda::create($request->all());
+            $preVenda = DB::transaction(function () use ($request) {
+                $preVenda = PreVenda::create($request->all());
 
-            for ($i = 0; $i < sizeof($request->produto_id); $i++) {
-                $product = Produto::findOrFail($request->produto_id[$i]);
-                $cfop = 0;
-                ItemPreVenda::create([
-                    'pre_venda_id' => $preVenda->id,
-                    'produto_id' => (int)$request->produto_id[$i],
-                    'quantidade' => __convert_value_bd($request->quantidade[$i]),
-                    'valor' => __convert_value_bd($request->valor_unitario[$i]),
-                    'cfop' => $cfop,
-                    'observacao' => $request->observacao ?? '',
-                ]);
-            }
-
-            if ($request->tipo_pagamento_row) {
-                for ($i = 0; $i < sizeof($request->tipo_pagamento_row); $i++) {
-                    FaturaPreVenda::create([
-                        'valor_parcela' => __convert_value_bd($request->valor_integral_row[$i]),
-                        'tipo_pagamento' => $request->tipo_pagamento_row[$i],
+                $itensInsert = [];
+                $now = now();
+                for ($i = 0; $i < sizeof($request->produto_id); $i++) {
+                    $itensInsert[] = [
                         'pre_venda_id' => $preVenda->id,
-                        'vencimento' => $request->data_vencimento_row[$i]
-                    ]);
+                        'produto_id' => (int) $request->produto_id[$i],
+                        'quantidade' => __convert_value_bd($request->quantidade[$i]),
+                        'valor' => __convert_value_bd($request->valor_unitario[$i]),
+                        'cfop' => 0,
+                        'observacao' => $request->observacao ?? '',
+                        'created_at' => $now,
+                        'updated_at' => $now,
+                    ];
                 }
-            } else {
-                FaturaPreVenda::create([
-                    'valor_parcela' => __convert_value_bd($request->valor_total),
-                    'tipo_pagamento' => $request->tipo_pagamento,
-                    'pre_venda_id' => $preVenda->id,
-                    'vencimento' => $request->data_vencimento
-                ]);
-            }
+                if (!empty($itensInsert)) {
+                    ItemPreVenda::insert($itensInsert);
+                }
+
+                $faturasInsert = [];
+                if ($request->tipo_pagamento_row) {
+                    for ($i = 0; $i < sizeof($request->tipo_pagamento_row); $i++) {
+                        $faturasInsert[] = [
+                            'valor_parcela' => __convert_value_bd($request->valor_integral_row[$i]),
+                            'tipo_pagamento' => $request->tipo_pagamento_row[$i],
+                            'pre_venda_id' => $preVenda->id,
+                            'vencimento' => $request->data_vencimento_row[$i],
+                            'created_at' => $now,
+                            'updated_at' => $now,
+                        ];
+                    }
+                } else {
+                    $faturasInsert[] = [
+                        'valor_parcela' => __convert_value_bd($request->valor_total),
+                        'tipo_pagamento' => $request->tipo_pagamento,
+                        'pre_venda_id' => $preVenda->id,
+                        'vencimento' => $request->data_vencimento,
+                        'created_at' => $now,
+                        'updated_at' => $now,
+                    ];
+                }
+                if (!empty($faturasInsert)) {
+                    FaturaPreVenda::insert($faturasInsert);
+                }
+
+                return $preVenda;
+            });
             session()->flash("flash_success", "Pré venda realizada com sucesso!");
             
             if ($request->wantsJson()) {

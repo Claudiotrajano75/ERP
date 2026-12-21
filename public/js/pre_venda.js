@@ -435,30 +435,25 @@ function gerarVenda(fatura) {
         empresa_id: $('#empresa_id').val(),
     })
     .done((success) => {
-        swal({
-            title: "Sucesso",
-            text: "Venda finalizada com sucesso, deseja imprimir o comprovante?",
-            icon: "success",
-            buttons: true,
-            buttons: ["Não", "Sim"],
-            dangerMode: true,
-        }).then((isConfirm) => {
-            var redirectFn = function() {
-                location.reload();
-            };
-
-            if (isConfirm) {
-                var urlComprovante = path_url + 'frontbox/imprimir-nao-fiscal/' + success;
-                if (typeof PrintThermal !== 'undefined') {
-                    PrintThermal.imprimir('cupom', success, urlComprovante, redirectFn);
-                } else {
-                    window.open(urlComprovante, "_blank");
-                    setTimeout(redirectFn, 600);
-                }
+        var refreshListFn = function() {
+            if ($('#pv-btn-refresh').length) {
+                $('#pv-btn-refresh').trigger('click');
             } else {
-                redirectFn();
+                location.reload();
             }
-        });
+        };
+
+        var urlComprovante = path_url + 'frontbox/imprimir-nao-fiscal/' + success;
+        if (typeof toastr !== 'undefined') {
+            toastr.success('Venda finalizada com sucesso!');
+        }
+        // Envia direto para a impressora térmica; só abre PDF se não houver impressora cadastrada
+        if (typeof PrintThermal !== 'undefined') {
+            PrintThermal.imprimir('cupom', success, urlComprovante, refreshListFn);
+        } else {
+            window.open(urlComprovante, "_blank");
+            setTimeout(refreshListFn, 400);
+        }
     })
     .fail((err) => {
         console.log(err)

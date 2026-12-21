@@ -829,6 +829,7 @@ Route::middleware(['authh', 'validaEmpresa'])->group(function () {
         Route::get('/creditos-cliente/{id}/extrato', 'CreditoClienteController@extrato')->name('creditos-cliente.extrato');
         Route::post('/creditos-cliente/{id}/ajustar', 'CreditoClienteController@ajustarSaldo')->name('creditos-cliente.ajustar');
 
+        Route::get('/pre-venda/poll', 'PreVendaController@poll')->name('pre-venda.poll');
         Route::resource('pre-venda', 'PreVendaController');
         Route::get('/pre-venda/imprimir/{codigo}', 'PreVendaController@imprimir')->name('pre-venda.imprimir');
         Route::get('/pre-venda/auditoria/{id}', 'PreVendaController@auditoria')->name('pre-venda.auditoria');

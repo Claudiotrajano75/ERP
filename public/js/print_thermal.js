@@ -73,6 +73,7 @@ var PrintThermal = {
         $.ajax({
             url: route,
             type: 'POST',
+            global: false,
             data: { _token: $('meta[name="csrf-token"]').attr('content') },
             success: function(res) {
                 if (res.is_usb && res.url) {

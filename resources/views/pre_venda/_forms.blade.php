@@ -9,20 +9,25 @@
             display: flex;
             align-items: center;
             justify-content: space-between;
-            height: 44px;
-            padding: 0 14px;
+            gap: 10px;
+            min-height: 46px;
+            height: auto;
+            padding: 6px 14px;
             background: #fff;
             border: 1px solid #e2e8f0;
             border-radius: 8px;
             margin-bottom: 6px;
             box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+            overflow: hidden;
         }
 
         .pdv-mesa-header-left {
             display: flex;
             align-items: center;
             gap: 10px;
+            flex: 1 1 auto;
             min-width: 0;
+            overflow: hidden;
         }
 
         .pdv-mesa-logo-icon {
@@ -327,21 +332,21 @@
             </div>
         </div>
         <div class="pdv-mesa-header-right">
-            <span class="pdv-mesa-online-badge">
-                <span class="pdv-mesa-dot"></span> Online
+            <span class="pdv-mesa-online-badge" title="Sistema Online">
+                <span class="pdv-mesa-dot"></span> <span class="pdv-mesa-online-text">Online</span>
             </span>
-            <span class="pdv-mesa-user-badge">
-                <i class="ri-user-line me-1"></i>{{ Auth::user()->name }}
+            <span class="pdv-mesa-user-badge" title="{{ Auth::user()->name }}">
+                <i class="ri-user-line me-1 flex-shrink-0"></i><span class="pdv-mesa-user-name">{{ Auth::user()->name }}</span>
             </span>
         </div>
     </header>
 
-    <div class="row align-items-stretch">
+    <div class="row g-2 align-items-stretch pdv-main-row">
         {{-- ═══ COLUNA ESQUERDA: Categorias + Produtos ═══ --}}
-        <div class="col-lg-4">
-            <div class="row g-2">
+        <div class="col-12 col-lg-4 pdv-col-left">
+            <div class="row g-2 mb-2">
                 {{-- Card Cliente --}}
-                <div class="col-lg-6">
+                <div class="col-12 col-sm-6">
                     <div class="card pdv-card-client">
                         <div class="card-body pdv-fin-card-body">
                             <div class="d-flex justify-content-between">
@@ -376,7 +381,7 @@
                 </div>
 
                 {{-- Card Vendedor --}}
-                <div class="col-lg-6">
+                <div class="col-12 col-sm-6">
                     <div class="card pdv-card-seller">
                         <div class="card-body pdv-fin-card-body">
                             <div class="d-flex justify-content-between">
@@ -414,7 +419,7 @@
             </div>
 
             {{-- Card com Categorias + Lista de Produtos --}}
-            <div class="card mb-0" style="height: calc(100vh - 155px); display: flex; flex-direction: column;">
+            <div class="card mb-0 pdv-panel-left">
 
                 <div class="card pdv-categories-wrapper mt-0 mb-0 border-0 shadow-none">
                     <div class="pdv-categories-header">
@@ -466,14 +471,14 @@
         </div>
 
         {{-- ═══ COLUNA DIREITA: Busca + Itens + Finalização ═══ --}}
-        <div class="col-lg-8 produtos">
-            <div class="card mb-0" style="height: calc(100vh - 74px); display: flex; flex-direction: column;">
+        <div class="col-12 col-lg-8 produtos pdv-col-right">
+            <div class="card mb-0 pdv-panel-right">
 
                 {{-- ═══ LINHA: BUSCAR / ADICIONAR PRODUTO ═══ --}}
                 <div class="row align-items-end pdv-add-row g-2 flex-shrink-0">
 
                     {{-- Campo: Produto --}}
-                    <div class="col-md-6">
+                    <div class="col-12 col-md-6">
                         <div class="form-group mb-0">
                             <label for="inp-produto_id" class="pdv-add-label">
                                 <i class="ri-search-line me-1"></i>PRODUTO <span
@@ -487,7 +492,7 @@
                     </div>
 
                     {{-- Campo: Quantidade --}}
-                    <div class="col-md-2">
+                    <div class="col-6 col-md-2">
                         <div class="form-group mb-0">
                             <label class="pdv-add-label" for="inp-quantidade">
                                 <i class="ri-numbers-line me-1"></i>QTD.
@@ -498,7 +503,7 @@
                     </div>
 
                     {{-- Campo: Valor Unitário --}}
-                    <div class="col-md-2">
+                    <div class="col-6 col-md-2">
                         <div class="form-group mb-0">
                             <label class="pdv-add-label" for="inp-valor_unitario">
                                 <i class="ri-price-tag-2-line me-1"></i>VALOR UNIT.
@@ -509,7 +514,7 @@
                     </div>
 
                     {{-- Botão: Adicionar --}}
-                    <div class="col-md-2">
+                    <div class="col-12 col-md-2">
                         <div class="form-group mb-0">
                             <label class="pdv-add-label opacity-0 d-none d-md-flex">&nbsp;</label>
                             <button class="btn btn-primary btn-add-item w-100" type="button">
@@ -527,9 +532,8 @@
                 </div>
 
                 {{-- ═══ TABELA DE ITENS ═══ --}}
-                <div class="card m-1 flex-grow-1" style="min-height: 0; display: flex; flex-direction: column;">
-                    <div data-bs-target="#navbar-example2" class="scrollspy-example table-responsive"
-                        style="flex: 1 1 auto; min-height: 0; overflow-y: auto;">
+                <div class="card m-1 flex-grow-1 pdv-cart-card">
+                    <div data-bs-target="#navbar-example2" class="scrollspy-example table-responsive pdv-cart-scroll">
                         <table class="table table-striped dt-responsive nowrap table-itens pdv-table-items">
                             <thead>
                                 <tr>
@@ -661,10 +665,10 @@
                         </div>
 
                         {{-- Linha 2: Pagamento | Botões de Ação --}}
-                        <div class="row g-2 mt-0 align-items-stretch">
+                        <div class="row g-2 mt-1 align-items-stretch pdv-fin-bottom-row">
                             {{-- Pagamento --}}
-                            <div class="col-lg-3 col-6">
-                                <div class="card pdv-fin-card h-100 mb-0">
+                            <div class="col-12 col-sm-6 col-xl-3">
+                                <div class="card pdv-fin-card h-100 mb-0 pdv-pagamento-card">
                                     <div class="card-body pdv-fin-card-body">
                                         <div class="pdv-fin-header mb-1">
                                             <h5 class="pdv-fin-label">Pagamento</h5>
@@ -678,7 +682,7 @@
                             </div>
 
                             {{-- Data vencimento (oculta por padrão) --}}
-                            <div class="col-lg-2 col-6 div-vencimento d-none">
+                            <div class="col-12 col-sm-6 col-xl-2 div-vencimento d-none">
                                 <div class="pdv-vencimento-card h-100">
                                     <h6 class="pdv-vencimento-label"><i class="ri-calendar-line me-1"></i>Data de Vencimento
                                     </h6>
@@ -687,21 +691,21 @@
                             </div>
 
                             {{-- Botões Ação: Pag. Multi | Observ. --}}
-                            <div class="col">
+                            <div class="col-12 col-sm-6 col-xl pdv-actions-col">
                                 <div class="card widget-icon-box div-pagamento mb-0 h-100">
                                     <div class="card-body p-2 h-100 d-flex align-items-center">
                                         <div class="row g-1 w-100">
                                             <div class="col-6">
                                                 <button type="button" class="btn pdv-action-btn btn-info w-100"
                                                     data-bs-toggle="modal" data-bs-target="#pagamento_multiplo">
-                                                    <i class="ri-list-check-3"></i> Pag. Multi <span
+                                                    <i class="ri-list-check-3"></i><span>Pag. Multi</span> <span
                                                         class="pdv-shortcut pdv-shortcut-sm">F4</span>
                                                 </button>
                                             </div>
                                             <div class="col-6">
                                                 <button type="button" class="btn pdv-action-btn btn-primary w-100"
                                                     data-bs-toggle="modal" data-bs-target="#observacao_pdv"
-                                                    title="Observação"><i class="ri-file-edit-fill"></i> Observ.
+                                                    title="Observação"><i class="ri-file-edit-fill"></i><span>Observ.</span>
                                                 </button>
                                             </div>
                                         </div>
@@ -710,20 +714,20 @@
                             </div>
 
                             {{-- Botões Ação: Sair | Nova Prevenda | Finalizar --}}
-                            <div class="col">
+                            <div class="col-12 col-sm-6 col-xl pdv-controls-col">
                                 <div class="card widget-icon-box div-pagamento mb-0 h-100">
                                     <div class="card-body p-2 h-100 d-flex align-items-center">
                                         <div class="row g-1 w-100">
                                             <div class="col-6">
                                                 <a class="btn pdv-action-btn btn-danger w-100"
                                                     href="{{ route('pre-venda.index') }}">
-                                                    <i class="ri-arrow-left-s-line"></i> Sair
+                                                    <i class="ri-arrow-left-s-line"></i><span>Sair</span>
                                                 </a>
                                             </div>
                                             <div class="col-6">
                                                 <a href="{{ route('pre-venda.create') }}"
                                                     class="btn pdv-action-btn btn-secondary w-100">
-                                                    <i class="ri-refresh-line me-1"></i> Nova Prev.
+                                                    <i class="ri-refresh-line"></i><span>Nova Prev.</span>
                                                 </a>
                                             </div>
                                             <div class="col-12">
@@ -904,38 +908,14 @@
                         var preVendaId = @json(session('pre_venda_id')) || codigo;
                         var imprimirUrl = path_url + 'pre-venda/imprimir/' + codigo;
 
-                        if (typeof swal !== 'undefined') {
-                            swal({
-                                title: "Pré-venda Finalizada!",
-                                text: "Deseja imprimir o comprovante da pré-venda?",
-                                icon: "success",
-                                buttons: {
-                                    cancel: {
-                                        text: "Não",
-                                        value: false,
-                                        visible: true,
-                                        closeModal: true
-                                    },
-                                    confirm: {
-                                        text: "Sim, Imprimir",
-                                        value: true,
-                                        visible: true,
-                                        closeModal: true
-                                    }
-                                },
-                                dangerMode: false
-                            }).then((isConfirm) => {
-                                if (isConfirm) {
-                                    if (typeof PrintThermal !== 'undefined') {
-                                        PrintThermal.imprimir('prevenda', preVendaId, imprimirUrl);
-                                    } else {
-                                        var win = window.open(imprimirUrl, '_blank');
-                                        if (!win) {
-                                            window.location.href = imprimirUrl;
-                                        }
-                                    }
-                                }
-                            });
+                        // Envia direto para a impressora térmica; só abre PDF se não houver impressora cadastrada
+                        if (typeof PrintThermal !== 'undefined') {
+                            PrintThermal.imprimir('prevenda', preVendaId, imprimirUrl);
+                        } else {
+                            var win = window.open(imprimirUrl, '_blank');
+                            if (!win) {
+                                window.location.href = imprimirUrl;
+                            }
                         }
                     });
                 </script>

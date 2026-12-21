@@ -443,12 +443,20 @@ class NFCeController extends Controller
             $doc = $nfce_service->cancelar($nfe, $request->motivo);
 
             if (!isset($doc['erro'])) {
+                $jaCancelada = ($nfe->estado === 'cancelado');
                 $nfe->estado = 'cancelado';
                 $nfe->save();
-                // return response()->json($doc, 200);
                 $motivo = $doc['retEvento']['infEvento']['xMotivo'];
                 $cStat = $doc['retEvento']['infEvento']['cStat'];
-                if ($cStat == 100) {
+                if (in_array((int)$cStat, [100, 135, 155], true)) {
+                    if (!$jaCancelada) {
+                        $this->util->estornarEstoqueDocumento(
+                            $nfe->load('itens.produto'),
+                            'nfce',
+                            $nfe->user_id ?? null,
+                            'Cancelamento NFC-e API #' . $nfe->id . ': ' . ($request->motivo ?? '')
+                        );
+                    }
                     return response()->json("[$cStat] $motivo", 200);
                 } else {
                     return response()->json("[$cStat] $motivo", 401);
@@ -581,7 +589,7 @@ class NFCeController extends Controller
                         'valor_custo' => $item->itens[$i]->valor,
                         'sub_total' => __convert_value_bd($item->itens[$i]->quantidade * $item->itens[$i]->valor),
                         'perc_icms' =>  $product->perc_icms,
-                        'perc_pis' => $product->perc_icms,
+                        'perc_pis' => $product->perc_pis,
                         'perc_cofins' => $product->perc_cofins,
                         'perc_ipi' => $product->perc_ipi,
                         'cst_csosn' => $product->cst_csosn,
@@ -595,14 +603,23 @@ class NFCeController extends Controller
                     ]);
 
                     if ($product->gerenciar_estoque) {
-                        $this->util->reduzEstoque($product->id, __convert_value_bd($item->itens[$i]->quantidade), null, $item->local_id);
+                        $varId = $item->itens[$i]->variacao_id ?? null;
+                        $qtdItem = __convert_value_bd($item->itens[$i]->quantidade);
+                        $this->util->reduzEstoque($product->id, $qtdItem, $varId, $item->local_id);
+
+                        $this->util->movimentacaoProduto(
+                            $product->id,
+                            $qtdItem,
+                            'reducao',
+                            $nfce->id,
+                            'venda_nfce',
+                            $item->usuario_id,
+                            $varId,
+                            $item->local_id,
+                            null,
+                            'Finalização de Pré-venda #' . $item->id
+                        );
                     }
-
-                    $tipo = 'reducao';
-                    $codigo_transacao = $nfce->id;
-                    $tipo_transacao = 'venda_nfce';
-
-                    $this->util->movimentacaoProduto($product->id, __convert_value_bd($item->itens[$i]->quantidade), $tipo, $codigo_transacao, $tipo_transacao, $item->usuario_id, null, $item->local_id);
                 }
 
                 for ($i = 0; $i < sizeof($request->fatura); $i++) {
@@ -724,7 +741,7 @@ class NFCeController extends Controller
                         'valor_custo' => $item->itens[$i]->valor,
                         'sub_total' => __convert_value_bd($item->itens[$i]->quantidade * $item->itens[$i]->valor),
                         'perc_icms' =>  $product->perc_icms,
-                        'perc_pis' => $product->perc_icms,
+                        'perc_pis' => $product->perc_pis,
                         'perc_cofins' => $product->perc_cofins,
                         'perc_ipi' => $product->perc_ipi,
                         'cst_csosn' => $product->cst_csosn,
@@ -738,15 +755,23 @@ class NFCeController extends Controller
                     ]);
 
                     if ($product->gerenciar_estoque) {
-                        $this->util->reduzEstoque($product->id, __convert_value_bd($item->itens[$i]->quantidade), null, $item->local_id);
+                        $varId = $item->itens[$i]->variacao_id ?? null;
+                        $qtdItem = __convert_value_bd($item->itens[$i]->quantidade);
+                        $this->util->reduzEstoque($product->id, $qtdItem, $varId, $item->local_id);
+
+                        $this->util->movimentacaoProduto(
+                            $product->id,
+                            $qtdItem,
+                            'reducao',
+                            $nfce->id,
+                            'venda_nfce',
+                            $item->usuario_id,
+                            $varId,
+                            $item->local_id,
+                            null,
+                            'Finalização de Pré-venda #' . $item->id
+                        );
                     }
-
-                    $tipo = 'reducao';
-                    $codigo_transacao = $nfce->id;
-                    $tipo_transacao = 'venda_nfce';
-
-                    $this->util->movimentacaoProduto($product->id, __convert_value_bd($item->itens[$i]->quantidade), $tipo, 
-                        $codigo_transacao, $tipo_transacao, $item->usuario_id, null, $item->local_id);
                 }
 
                 for ($i = 0; $i < sizeof($request->fatura); $i++) {

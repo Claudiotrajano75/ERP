@@ -564,13 +564,13 @@ class FrontBoxController extends Controller
 
                         if ($product->gerenciar_estoque) {
                             $this->util->reduzEstoque($product->id, __convert_value_bd($request->quantidade[$i]), $variacao_id, $caixa->local_id);
+
+                            $tipo = 'reducao';
+                            $codigo_transacao = $nfce->id;
+                            $tipo_transacao = 'venda_nfce';
+
+                            $this->util->movimentacaoProduto($product->id, __convert_value_bd($request->quantidade[$i]), $tipo, $codigo_transacao, $tipo_transacao, $request->usuario_id, $variacao_id, $caixa->local_id);
                         }
-
-                        $tipo = 'reducao';
-                        $codigo_transacao = $nfce->id;
-                        $tipo_transacao = 'venda_nfce';
-
-                        $this->util->movimentacaoProduto($product->id, __convert_value_bd($request->quantidade[$i]), $tipo, $codigo_transacao, $tipo_transacao, $request->usuario_id, $variacao_id, $caixa->local_id);
                     }
                 }
 
@@ -841,8 +841,20 @@ public function update(Request $request, $id){
 
             if($request->produto_id){
                 foreach($item->itens as $i){
-                    if ($i->produto->gerenciar_estoque) {
+                    if ($i->produto && $i->produto->gerenciar_estoque) {
                         $this->util->incrementaEstoque($i->produto->id, $i->quantidade, $i->variacao_id, $item->local_id);
+                        $this->util->movimentacaoProduto(
+                            $i->produto->id,
+                            $i->quantidade,
+                            'incremento',
+                            $item->id,
+                            'estorno',
+                            $request->usuario_id,
+                            $i->variacao_id,
+                            $item->local_id,
+                            null,
+                            'Estorno por edição da venda PDV #' . $item->id
+                        );
                     }
                 }
                 $item->itens()->delete();
@@ -883,13 +895,13 @@ public function update(Request $request, $id){
 
                     if ($product->gerenciar_estoque) {
                         $this->util->reduzEstoque($product->id, __convert_value_bd($request->quantidade[$i]), $variacao_id, $item->local_id);
+
+                        $tipo = 'reducao';
+                        $codigo_transacao = $item->id;
+                        $tipo_transacao = 'venda_nfce';
+
+                        $this->util->movimentacaoProduto($product->id, __convert_value_bd($request->quantidade[$i]), $tipo, $codigo_transacao, $tipo_transacao, $request->usuario_id, $variacao_id, $item->local_id);
                     }
-
-                    $tipo = 'reducao';
-                    $codigo_transacao = $item->id;
-                    $tipo_transacao = 'venda_nfce';
-
-                    $this->util->movimentacaoProduto($product->id, __convert_value_bd($request->quantidade[$i]), $tipo, $codigo_transacao, $tipo_transacao, $request->usuario_id, null, $item->local_id);
                 }
             }
 

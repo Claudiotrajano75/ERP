@@ -322,10 +322,13 @@ class FrontBoxController extends Controller
         $item = Nfce::findOrFail($id);
         try {
             $descricaoLog = "#$item->numero_sequencial - R$ " . __moeda($item->total);
-            foreach ($item->itens as $i) {
-                if ($i->produto && $i->produto->gerenciar_estoque) {
-                    $this->util->incrementaEstoque($i->produto_id, $i->quantidade, $i->variacao_id, $item->local_id);
-                }
+            if ($item->estado !== 'cancelado') {
+                $this->util->estornarEstoqueDocumento(
+                    $item->load('itens.produto'),
+                    'nfce',
+                    \Auth::id(),
+                    'Exclusão de venda PDV #' . $item->id
+                );
             }
 
             $comissao = ComissaoVenda::where('empresa_id', $item->empresa_id)

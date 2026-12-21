@@ -317,8 +317,20 @@ public function update(Request $request, $id)
             $item->fill($request->all())->save();
 
             foreach ($item->itens as $i) {
-                if ($i->produto->gerenciar_estoque) {
+                if ($i->produto && $i->produto->gerenciar_estoque) {
                     $this->util->incrementaEstoque($i->produto_id, $i->quantidade, $i->variacao_id, $item->local_id);
+                    $this->util->movimentacaoProduto(
+                        $i->produto_id,
+                        $i->quantidade,
+                        'incremento',
+                        $item->id,
+                        'estorno',
+                        \Auth::id(),
+                        $i->variacao_id,
+                        $item->local_id,
+                        null,
+                        'Estorno por edição da NFC-e #' . $item->id
+                    );
                 }
             }
 
@@ -353,7 +365,20 @@ public function update(Request $request, $id)
                     'variacao_id' => $variacao_id
                 ]);
                 if ($product->gerenciar_estoque) {
-                    $this->util->reduzEstoque($product->id, __convert_value_bd($request->quantidade[$i]), $variacao_id, $item->local_id);
+                    $qtdNova = __convert_value_bd($request->quantidade[$i]);
+                    $this->util->reduzEstoque($product->id, $qtdNova, $variacao_id, $item->local_id);
+                    $this->util->movimentacaoProduto(
+                        $product->id,
+                        $qtdNova,
+                        'reducao',
+                        $item->id,
+                        'venda_nfce',
+                        \Auth::id(),
+                        $variacao_id,
+                        $item->local_id,
+                        null,
+                        'Edição da NFC-e #' . $item->id
+                    );
                 }
             }
             for ($i = 0; $i < sizeof($tipoPagamento); $i++) {
@@ -615,10 +640,13 @@ public function destroy($id)
     __validaObjetoEmpresa($item);
     
     try {
-        foreach ($item->itens as $i) {
-            if ($i->produto->gerenciar_estoque) {
-                $this->util->incrementaEstoque($i->produto_id, $i->quantidade, $i->variacao_id, $item->local_id);
-            }
+        if ($item->estado !== 'cancelado') {
+            $this->util->estornarEstoqueDocumento(
+                $item->load('itens.produto'),
+                'nfce',
+                \Auth::id(),
+                'Exclusão da NFC-e #' . $item->id
+            );
         }
         $item->itens()->delete();
         $item->fatura()->delete();

@@ -50,8 +50,20 @@ class TrocaController extends Controller
             $nfce->save();
 
             foreach($nfce->itens as $i){
-                if ($i->produto->gerenciar_estoque) {
-                    $this->util->incrementaEstoque($i->produto_id, $i->quantidade, null, $nfce->local_id);
+                if ($i->produto && $i->produto->gerenciar_estoque) {
+                    $this->util->incrementaEstoque($i->produto_id, $i->quantidade, $i->variacao_id ?? null, $nfce->local_id);
+                    $this->util->movimentacaoProduto(
+                        $i->produto_id,
+                        $i->quantidade,
+                        'incremento',
+                        $nfce->id,
+                        'devolucao',
+                        $request->usuario_id ?? (\Auth::id() ?: $nfce->user_id),
+                        $i->variacao_id ?? null,
+                        $nfce->local_id,
+                        null,
+                        'Devolução por Troca PDV #' . $troca->id . ' (NFC-e #' . $nfce->id . ')'
+                    );
                 }
             }
 
@@ -80,6 +92,18 @@ class TrocaController extends Controller
                 $product = Produto::findOrFail($produto_id);
                 if ($product->gerenciar_estoque) {
                     $this->util->reduzEstoque($product->id, $quantidade, null, $troca->nfce->local_id);
+                    $this->util->movimentacaoProduto(
+                        $product->id,
+                        $quantidade,
+                        'reducao',
+                        $nfce->id,
+                        'venda_nfce',
+                        $request->usuario_id ?? (\Auth::id() ?: $nfce->user_id),
+                        null,
+                        $troca->nfce->local_id,
+                        null,
+                        'Saída por Troca PDV #' . $troca->id . ' (NFC-e #' . $nfce->id . ')'
+                    );
                 }
             }
 

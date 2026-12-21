@@ -13,38 +13,33 @@ class EstoqueUtil
 {
     public function incrementaEstoque($produto_id, $quantidade, $produto_variacao_id, $local_id = null)
     {
-        if(!$local_id){
-            $usuario_id = Auth::user()->id;
-            $local = Localizacao::where('usuario_localizacaos.usuario_id', $usuario_id)
-            ->select('localizacaos.*')
-            ->join('usuario_localizacaos', 'usuario_localizacaos.localizacao_id', '=', 'localizacaos.id')
-            ->first();
-            if($local){
-                $local_id = $local->id;
-            }
+        if (!$local_id) {
+            $local_id = $this->localAtual();
         }
         $item = Estoque::where('produto_id', $produto_id)
-        ->when($produto_variacao_id != null, function ($q) use ($produto_variacao_id) {
-            return $q->where('produto_variacao_id', $produto_variacao_id);
-        })
-        ->where('local_id', $local_id)
-        ->first();
+            ->when($produto_variacao_id != null, function ($q) use ($produto_variacao_id) {
+                return $q->where('produto_variacao_id', $produto_variacao_id);
+            }, function ($q) {
+                return $q->whereNull('produto_variacao_id');
+            })
+            ->when($local_id != null, function ($q) use ($local_id) {
+                return $q->where('local_id', $local_id);
+            })
+            ->first();
 
         $produto = Produto::findOrFail($produto_id);
-        if($produto->combo){
-
-            foreach($produto->itensDoCombo as $c){
+        if ($produto->combo) {
+            foreach ($produto->itensDoCombo as $c) {
                 $this->incrementaEstoque($c->item_id, $c->quantidade * $quantidade, $produto_variacao_id, $local_id);
             }
-        }else{
-
+        } else {
             if ($item != null) {
-                $item->quantidade += (float)$quantidade;
+                $item->quantidade += (float) $quantidade;
                 $item->save();
             } else {
                 Estoque::create([
                     'produto_id' => $produto_id,
-                    'quantidade' => $quantidade,
+                    'quantidade' => (float) $quantidade,
                     'produto_variacao_id' => $produto_variacao_id,
                     'local_id' => $local_id
                 ]);
@@ -54,39 +49,44 @@ class EstoqueUtil
 
     public function reduzEstoque($produto_id, $quantidade, $produto_variacao_id, $local_id = null)
     {
-        if(!$local_id){
-            $usuario_id = Auth::user()->id;
-            $local = Localizacao::where('usuario_localizacaos.usuario_id', $usuario_id)
-            ->select('localizacaos.*')
-            ->join('usuario_localizacaos', 'usuario_localizacaos.localizacao_id', '=', 'localizacaos.id')
-            ->first();
-            if($local){
-                $local_id = $local->id;
-            }
+        if (!$local_id) {
+            $local_id = $this->localAtual();
         }
         $item = Estoque::where('produto_id', $produto_id)
-        ->when($produto_variacao_id != null, function ($q) use ($produto_variacao_id) {
-            return $q->where('produto_variacao_id', $produto_variacao_id);
-        })
-        ->where('local_id', $local_id)
-        ->first();
-        
+            ->when($produto_variacao_id != null, function ($q) use ($produto_variacao_id) {
+                return $q->where('produto_variacao_id', $produto_variacao_id);
+            }, function ($q) {
+                return $q->whereNull('produto_variacao_id');
+            })
+            ->when($local_id != null, function ($q) use ($local_id) {
+                return $q->where('local_id', $local_id);
+            })
+            ->first();
+
         if ($item != null) {
             $produto = $item->produto;
-            if($produto->combo){
-                foreach($produto->itensDoCombo as $c){
+            if ($produto && $produto->combo) {
+                foreach ($produto->itensDoCombo as $c) {
                     $this->reduzEstoque($c->item_id, $c->quantidade * $quantidade, $produto_variacao_id, $local_id);
                 }
-            }else{
-                $item->quantidade -= $quantidade;
+            } else {
+                $item->quantidade -= (float) $quantidade;
                 $item->save();
             }
-        }else{
+        } else {
             $produto = Produto::findOrFail($produto_id);
-            if($produto->combo){
-                foreach($produto->itensDoCombo as $c){
+            if ($produto->combo) {
+                foreach ($produto->itensDoCombo as $c) {
                     $this->reduzEstoque($c->item_id, $c->quantidade * $quantidade, $produto_variacao_id, $local_id);
                 }
+            } else {
+                // Cria o registro de estoque com saldo negativo para não perder rastreabilidade
+                Estoque::create([
+                    'produto_id' => $produto_id,
+                    'quantidade' => -1 * abs((float) $quantidade),
+                    'produto_variacao_id' => $produto_variacao_id,
+                    'local_id' => $local_id
+                ]);
             }
         }
     }
@@ -213,6 +213,61 @@ class EstoqueUtil
         }
 
         return MovimentacaoProduto::create($dados);
+    }
+
+    /**
+     * Estorna o estoque de todos os itens de uma NF-e ou NFC-e cancelada/excluída
+     * e registra as movimentações correspondentes no Kardex.
+     */
+    public function estornarEstoqueDocumento($documento, string $tipoDoc = 'nfce', ?int $userId = null, ?string $motivo = null): int
+    {
+        if (!$documento || !$documento->itens) {
+            return 0;
+        }
+
+        $userId = $userId ?: (Auth::check() ? Auth::user()->id : ($documento->user_id ?? $documento->usuario_id ?? null));
+        $localId = $documento->local_id ?? $this->localAtual();
+        $isEntrada = ($tipoDoc === 'nfe' && isset($documento->tpNF) && (int) $documento->tpNF === 0);
+        $count = 0;
+
+        foreach ($documento->itens as $i) {
+            $produto = $i->produto ?? Produto::find($i->produto_id);
+            if (!$produto || !$produto->gerenciar_estoque) {
+                continue;
+            }
+
+            $qtd = (float) $i->quantidade;
+            if ($qtd <= 0) {
+                continue;
+            }
+
+            $variacaoId = $i->variacao_id ?? null;
+
+            if ($isEntrada) {
+                $this->reduzEstoque($produto->id, $qtd, $variacaoId, $localId);
+                $tipoMov = 'reducao';
+            } else {
+                $this->incrementaEstoque($produto->id, $qtd, $variacaoId, $localId);
+                $tipoMov = 'incremento';
+            }
+
+            $obs = $motivo ?: ('Estorno automático — cancelamento ' . strtoupper($tipoDoc) . ' #' . $documento->id);
+            $this->movimentacaoProduto(
+                $produto->id,
+                $qtd,
+                $tipoMov,
+                $documento->id,
+                'estorno',
+                $userId,
+                $variacaoId,
+                $localId,
+                null,
+                mb_substr($obs, 0, 255)
+            );
+            $count++;
+        }
+
+        return $count;
     }
 
 }

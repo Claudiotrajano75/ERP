@@ -1105,7 +1105,20 @@ class CompraController extends Controller
                     $product->save();
 
                     if ($product->gerenciar_estoque) {
-                        $this->util->incrementaEstoque($product->id, $quantidade, null);
+                        $this->util->incrementaEstoque($product->id, $quantidade, null, $nfe->local_id);
+                        $this->util->movimentacaoProduto(
+                            $product->id,
+                            $quantidade,
+                            'incremento',
+                            $nfe->id,
+                            'compra',
+                            \Auth::id(),
+                            null,
+                            $nfe->local_id,
+                            null,
+                            'Entrada via importação de XML (Compra #' . $nfe->id . ')',
+                            $valorUnitario
+                        );
                     }
                 }
 

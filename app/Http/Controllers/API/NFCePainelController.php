@@ -220,13 +220,22 @@ class NFCePainelController extends Controller
             $doc = $nfe_service->cancelar($nfce, $request->motivo);
 
             if (!isset($doc['erro'])) {
+                $jaCancelada = ($nfce->estado === 'cancelado');
                 $nfce->estado = 'cancelado';
                 $nfce->save();
                 // return response()->json($doc, 200);
                 $motivo = $doc['retEvento']['infEvento']['xMotivo'];
                 $cStat = $doc['retEvento']['infEvento']['cStat'];
 
-                if($cStat == 135){
+                if($cStat == 135 || $cStat == 155){
+                    if (!$jaCancelada) {
+                        (new \App\Utils\EstoqueUtil())->estornarEstoqueDocumento(
+                            $nfce->load('itens.produto'),
+                            'nfce',
+                            \Illuminate\Support\Facades\Auth::id(),
+                            'Cancelamento NFC-e #' . $nfce->id . ': ' . ($request->motivo ?? '')
+                        );
+                    }
                     $descricaoLog = "CANCELADA $nfce->chave";
                     __createLog($nfce->empresa_id, 'NFCe', 'cancelar', $descricaoLog);
                     return response()->json("[$cStat] $motivo", 200);

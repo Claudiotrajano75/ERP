@@ -1012,12 +1012,26 @@ public function update(Request $request, $id)
 
             foreach($item->itens as $x){
                 $product = $x->produto;
-                if ($product->gerenciar_estoque && $item->orcamento == 0) {
+                if ($product && $product->gerenciar_estoque && $item->orcamento == 0) {
                     if (isset($request->is_compra)) {
                         $this->util->reduzEstoque($product->id, $x->quantidade, $x->variacao_id, $item->local_id);
+                        $tipoRev = 'reducao';
                     } else {
                         $this->util->incrementaEstoque($product->id, $x->quantidade, $x->variacao_id, $item->local_id);
+                        $tipoRev = 'incremento';
                     }
+                    $this->util->movimentacaoProduto(
+                        $product->id,
+                        $x->quantidade,
+                        $tipoRev,
+                        $item->id,
+                        'estorno',
+                        \Auth::id(),
+                        $x->variacao_id,
+                        $item->local_id,
+                        null,
+                        'Estorno por edição da NF-e #' . $item->id
+                    );
                 }
             }
 
@@ -1058,11 +1072,28 @@ public function update(Request $request, $id)
                 ]);
 
                 if ($product->gerenciar_estoque && $item->orcamento == 0) {
+                    $qtdNova = __convert_value_bd($request->quantidade[$i]);
                     if (isset($request->is_compra)) {
-                        $this->util->incrementaEstoque($product->id, __convert_value_bd($request->quantidade[$i]), $variacao_id, $item->local_id);
+                        $this->util->incrementaEstoque($product->id, $qtdNova, $variacao_id, $item->local_id);
+                        $tipoNovo = 'incremento';
+                        $origemNova = 'compra';
                     } else {
-                        $this->util->reduzEstoque($product->id, __convert_value_bd($request->quantidade[$i]), $variacao_id, $item->local_id);
+                        $this->util->reduzEstoque($product->id, $qtdNova, $variacao_id, $item->local_id);
+                        $tipoNovo = 'reducao';
+                        $origemNova = 'venda_nfe';
                     }
+                    $this->util->movimentacaoProduto(
+                        $product->id,
+                        $qtdNova,
+                        $tipoNovo,
+                        $item->id,
+                        $origemNova,
+                        \Auth::id(),
+                        $variacao_id,
+                        $item->local_id,
+                        null,
+                        'Edição da NF-e #' . $item->id
+                    );
                 }
             }
 
@@ -1187,14 +1218,13 @@ public function destroy($id)
 
     try {
 
-        foreach ($item->itens as $i) {
-            if ($i->produto->gerenciar_estoque) {
-                if ($item->tpNF == 1) {
-                    $this->util->incrementaEstoque($i->produto_id, $i->quantidade, $i->variacao_id, $item->local_id);
-                }else{
-                    $this->util->reduzEstoque($i->produto_id, $i->quantidade, $i->variacao_id, $item->local_id);
-                }
-            }
+        if ($item->estado !== 'cancelado' && (int)$item->orcamento === 0) {
+            $this->util->estornarEstoqueDocumento(
+                $item->load('itens.produto'),
+                'nfe',
+                \Auth::id(),
+                'Exclusão da NF-e #' . $item->id
+            );
         }
 
         $comissao = ComissaoVenda::where('empresa_id', $item->empresa_id)

@@ -200,12 +200,21 @@ class NFePainelController extends Controller
             $doc = $nfe_service->cancelar($nfe, $request->motivo);
 
             if (!isset($doc['erro'])) {
+                $jaCancelada = ($nfe->estado === 'cancelado');
                 $nfe->estado = 'cancelado';
                 $nfe->save();
                 // return response()->json($doc, 200);
                 $motivo = $doc['retEvento']['infEvento']['xMotivo'];
                 $cStat = $doc['retEvento']['infEvento']['cStat'];
-                if($cStat == 135){
+                if($cStat == 135 || $cStat == 155){
+                    if (!$jaCancelada) {
+                        (new \App\Utils\EstoqueUtil())->estornarEstoqueDocumento(
+                            $nfe->load('itens.produto'),
+                            'nfe',
+                            \Illuminate\Support\Facades\Auth::id(),
+                            'Cancelamento NF-e #' . $nfe->id . ': ' . ($request->motivo ?? '')
+                        );
+                    }
                     $descricaoLog = "CANCELADA $nfe->chave";
                     __createLog($nfe->empresa_id, 'NFe', 'cancelar', $descricaoLog);
                     return response()->json("[$cStat] $motivo", 200);

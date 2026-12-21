@@ -131,8 +131,21 @@ class TrocaController extends Controller
             $descricaoLog = "#$item->numero_sequencial - R$ " . __moeda($item->valor_troca);
 
             foreach($item->itens as $i){
-                if ($i->produto->gerenciar_estoque) {
-                    $this->util->incrementaEstoque($i->produto->id, $i->quantidade, null, $item->nfce->local_id);
+                if ($i->produto && $i->produto->gerenciar_estoque) {
+                    $localTroca = $item->nfce ? $item->nfce->local_id : null;
+                    $this->util->incrementaEstoque($i->produto->id, $i->quantidade, null, $localTroca);
+                    $this->util->movimentacaoProduto(
+                        $i->produto->id,
+                        $i->quantidade,
+                        'incremento',
+                        $item->nfce_id ?? $item->id,
+                        'estorno',
+                        \Auth::id(),
+                        null,
+                        $localTroca,
+                        null,
+                        'Estorno por exclusão de Troca PDV #' . $item->id
+                    );
                 }
             }
             $item->itens()->delete();

@@ -600,8 +600,17 @@ class NFeController extends Controller
             $doc = $nfe_service->cancelar($nfe, $request->motivo);
 
             if (!isset($doc['erro'])) {
+                $jaCancelada = ($nfe->estado === 'cancelado');
                 $nfe->estado = 'cancelado';
                 $nfe->save();
+                if (!$jaCancelada) {
+                    $this->util->estornarEstoqueDocumento(
+                        $nfe->load('itens.produto'),
+                        'nfe',
+                        $nfe->user_id ?? null,
+                        'Cancelamento NF-e API #' . $nfe->id . ': ' . ($request->motivo ?? '')
+                    );
+                }
                 // return response()->json($doc, 200);
                 // if(!isset($doc['retEvento'])){
                 //     return response()->json($doc, 401);
@@ -772,15 +781,19 @@ class NFeController extends Controller
 
                     if ($product->gerenciar_estoque) {
                         $localId = $caixa ? $caixa->local_id : $item->local_id;
+                        $varId = $item->itens[$i]->variacao_id ?? null;
+                        $qtdItem = __convert_value_bd($item->itens[$i]->quantidade);
                         if (isset($request->is_compra)) {
-                            $this->util->incrementaEstoque($product->id, __convert_value_bd($item->itens[$i]->quantidade), null, $localId);
+                            $this->util->incrementaEstoque($product->id, $qtdItem, $varId, $localId);
+                            $tipo = 'incremento';
+                            $tipo_transacao = 'compra';
                         } else {
-                            $this->util->reduzEstoque($product->id, __convert_value_bd($item->itens[$i]->quantidade), null, $localId);
+                            $this->util->reduzEstoque($product->id, $qtdItem, $varId, $localId);
+                            $tipo = 'reducao';
+                            $tipo_transacao = 'venda_nfe';
                         }
-                        $tipo = 'reducao';
                         $codigo_transacao = $nfe->id;
-                        $tipo_transacao = 'venda_nfe';
-                        $this->util->movimentacaoProduto($product->id, __convert_value_bd($item->itens[$i]->quantidade), $tipo, $codigo_transacao, $tipo_transacao, $usuario_id, null, $localId);
+                        $this->util->movimentacaoProduto($product->id, $qtdItem, $tipo, $codigo_transacao, $tipo_transacao, $usuario_id, $varId, $localId, null, 'Finalização de Pré-venda #' . $item->id);
                     }
                 }
 

@@ -122,13 +122,33 @@ class TransferenciaEstoqueController extends Controller
                     'localizacao_id' => $request->local_saida_id
                 ]);
 
-                $this->utilEstoque->incrementaEstoque($request->produto_id[$i], $qtd, null, $request->local_entrada_id);
                 $this->utilEstoque->reduzEstoque($request->produto_id[$i], $qtd, null, $request->local_saida_id);
+                $this->utilEstoque->movimentacaoProduto(
+                    $request->produto_id[$i],
+                    $qtd,
+                    'reducao',
+                    $itemTransferencia->id,
+                    'transferencia',
+                    \Auth::user()->id,
+                    null,
+                    $request->local_saida_id,
+                    null,
+                    "Transferência #{$item->id} para {$localEntrada->descricao}"
+                );
 
-                $tipo = 'incremento';
-                $codigo_transacao = $itemTransferencia->id;
-                $tipo_transacao = 'alteracao_estoque';
-                $this->utilEstoque->movimentacaoProduto($request->produto_id[$i], $qtd, $tipo, $codigo_transacao, $tipo_transacao, \Auth::user()->id, null, $request->local_entrada_id);
+                $this->utilEstoque->incrementaEstoque($request->produto_id[$i], $qtd, null, $request->local_entrada_id);
+                $this->utilEstoque->movimentacaoProduto(
+                    $request->produto_id[$i],
+                    $qtd,
+                    'incremento',
+                    $itemTransferencia->id,
+                    'transferencia',
+                    \Auth::user()->id,
+                    null,
+                    $request->local_entrada_id,
+                    null,
+                    "Transferência #{$item->id} vinda de {$localSaida->descricao}"
+                );
 
             }
             $descricaoLog = "Saída de $localSaida->nome para $localEntrada->nome";
@@ -151,8 +171,32 @@ class TransferenciaEstoqueController extends Controller
 
             foreach($item->itens as $p){
                 $this->utilEstoque->incrementaEstoque($p->produto_id, $p->quantidade, null, $item->local_saida_id);
-                $this->utilEstoque->reduzEstoque($p->produto_id, $p->quantidade, null, $item->local_entrada_id);
+                $this->utilEstoque->movimentacaoProduto(
+                    $p->produto_id,
+                    $p->quantidade,
+                    'incremento',
+                    $p->id,
+                    'estorno',
+                    \Auth::id(),
+                    null,
+                    $item->local_saida_id,
+                    null,
+                    "Estorno por exclusão da transferência #{$item->id}"
+                );
 
+                $this->utilEstoque->reduzEstoque($p->produto_id, $p->quantidade, null, $item->local_entrada_id);
+                $this->utilEstoque->movimentacaoProduto(
+                    $p->produto_id,
+                    $p->quantidade,
+                    'reducao',
+                    $p->id,
+                    'estorno',
+                    \Auth::id(),
+                    null,
+                    $item->local_entrada_id,
+                    null,
+                    "Estorno por exclusão da transferência #{$item->id}"
+                );
             }
             $item->itens()->delete();
             $item->delete();

@@ -561,187 +561,193 @@ class PrintService
             $labelCol = $cols - 14;
             $valueCol = 14;
 
-            // ── Monta payload ESC/POS ─────────────────────────────────────
+            // Helper interno para rótulo curto de forma de pagamento
+            $shortPag = function ($codigo) {
+                $nome = $codigo ? (\App\Models\Nfce::getTipoPagamento($codigo) ?? 'Dinheiro') : 'Dinheiro';
+                $upper = mb_strtoupper($nome, 'UTF-8');
+                if (str_contains($upper, 'PIX')) return 'PIX';
+                if (str_contains($upper, 'CRÉDITO') || str_contains($upper, 'CREDITO')) return 'Cartao de Credito';
+                if (str_contains($upper, 'DÉBITO') || str_contains($upper, 'DEBITO')) return 'Cartao de Debito';
+                if (str_contains($upper, 'DINHEIRO')) return 'Dinheiro';
+                if (str_contains($upper, 'BOLETO')) return 'Boleto Bancario';
+                if (str_contains($upper, 'TRANSFERÊNCIA') || str_contains($upper, 'TRANSFERENCIA')) return 'Transferencia';
+                return $nome;
+            };
+
+            $sep = str_repeat('-', $cols) . "\n";
+
+            // ── Monta payload ESC/POS (Layout Limpo 5 Blocos) ─────────────
             $cmd  = "\x1B\x40";     // ESC @ - Reset/Inicializar
             $cmd .= "\x1B\x74\x10"; // Code page WPC1252
 
-            // ── 1. CABEÇALHO DO EMITENTE ──────────────────────────────────
+            // ── 1. CABEÇALHO DO EMITENTE (Centralizado, sem tracejados internos)
             $cmd .= "\x1B\x61\x01"; // Centralizar
             $cmd .= "\x1B\x45\x01"; // Negrito ON
             $nomeFantasia = iconv('UTF-8', 'CP850//TRANSLIT//IGNORE', mb_strtoupper($empresa->nome_fantasia ?: $empresa->nome));
             $cmd .= $nomeFantasia . "\n";
             $cmd .= "\x1B\x45\x00"; // Negrito OFF
 
-            if ($empresa->nome_fantasia && $empresa->nome && ($empresa->nome_fantasia !== $empresa->nome)) {
+            if ($empresa->nome_fantasia && $empresa->nome && (mb_strtoupper($empresa->nome_fantasia) !== mb_strtoupper($empresa->nome))) {
                 $nomeRazao = iconv('UTF-8', 'CP850//TRANSLIT//IGNORE', mb_strtoupper($empresa->nome));
                 $cmd .= $nomeRazao . "\n";
             }
 
-            $cnpj = 'CNPJ: ' . $this->formatCnpj($empresa->cpf_cnpj ?? '');
-            if ($empresa->ie) {
-                $cnpj .= ' IE: ' . $empresa->ie;
+            $endPartes = [];
+            if (!empty($empresa->rua)) {
+                $linhaRua = trim($empresa->rua . (!empty($empresa->numero) ? ', ' . $empresa->numero : ''));
+                if (!empty($empresa->bairro)) {
+                    $linhaRua .= ' - ' . $empresa->bairro;
+                }
+                $endPartes[] = $linhaRua;
             }
-            $cmd .= $cnpj . "\n";
-
-            $rua = iconv('UTF-8', 'CP850//TRANSLIT//IGNORE', ($empresa->rua ?? '') . ', ' . ($empresa->numero ?? ''));
-            $cmd .= $rua . "\n";
-
-            if ($empresa->bairro) {
-                $bairro = iconv('UTF-8', 'CP850//TRANSLIT//IGNORE', mb_strtoupper($empresa->bairro));
-                $cmd .= $bairro . "\n";
-            }
-
             if ($empresa->cidade) {
-                $cidade = iconv('UTF-8', 'CP850//TRANSLIT//IGNORE', $empresa->cidade->nome) . '-' . $empresa->cidade->uf;
-                $cmd .= $cidade . "\n";
+                $endPartes[] = $empresa->cidade->nome . '/' . $empresa->cidade->uf;
+            }
+            if (!empty($endPartes)) {
+                $endStr = iconv('UTF-8', 'CP850//TRANSLIT//IGNORE', implode(' - ', $endPartes));
+                foreach (explode("\n", wordwrap($endStr, $cols, "\n", true)) as $linhaEnd) {
+                    $cmd .= $linhaEnd . "\n";
+                }
             }
 
             if ($empresa->celular || $empresa->telefone) {
-                $cmd .= 'Fone: ' . ($empresa->celular ?: $empresa->telefone) . "\n";
+                $cmd .= 'Tel: ' . ($empresa->celular ?: $empresa->telefone) . "\n";
             }
 
-            $cmd .= "\x1B\x61\x00"; // Esquerda
-            $cmd .= str_repeat('-', $cols) . "\n";
+            $cnpjLine = 'CNPJ: ' . $this->formatCnpj($empresa->cpf_cnpj ?? '');
+            if ($empresa->ie) {
+                $cnpjLine .= '  IE: ' . $empresa->ie;
+            }
+            $cmd .= $cnpjLine . "\n";
 
-            // ── 2. TÍTULO: COMPROVANTE DE PRÉ-VENDA ─────────────────────────
+            $cmd .= "\x1B\x61\x00"; // Esquerda
+            $cmd .= $sep;
+
+            // ── 2. IDENTIFICAÇÃO DA PRÉ-VENDA ─────────────────────────────
             $cmd .= "\x1B\x61\x01"; // Centralizar
             $cmd .= "\x1B\x45\x01"; // Negrito ON
-            $cmd .= "COMPROVANTE DE PRE-VENDA\n";
+            $cmd .= 'PRE-VENDA N. ' . str_pad($preVenda->id, 6, '0', STR_PAD_LEFT) . "\n";
             $cmd .= "\x1B\x45\x00"; // Negrito OFF
+            if ($preVenda->codigo) {
+                $cmd .= 'Codigo: #' . $preVenda->codigo . "\n";
+            }
             $cmd .= "\x1B\x61\x00"; // Esquerda
-            $cmd .= str_repeat('-', $cols) . "\n";
 
-            // ── 3. CLIENTE & DADOS DA PRÉ-VENDA ───────────────────────────
+            $dataDt = $preVenda->created_at ? \Carbon\Carbon::parse($preVenda->created_at)->format('d/m/Y') : date('d/m/Y');
+            $dataHr = $preVenda->created_at ? \Carbon\Carbon::parse($preVenda->created_at)->format('H:i') : date('H:i');
+            $cmd .= $this->padR('Data: ' . $dataDt, $cols - strlen($dataHr)) . $dataHr . "\n";
+
             $clienteNome = $preVenda->cliente ? ($preVenda->cliente->razao_social ?: $preVenda->cliente->nome) : ($preVenda->nome ?: 'Consumidor Final');
             $clienteNome = iconv('UTF-8', 'CP850//TRANSLIT//IGNORE', $clienteNome);
-            $cmd .= 'CLIENTE: ' . $this->truncate($clienteNome, $cols - 9) . "\n";
+            $clienteVal  = $this->truncate($clienteNome, $cols - 10);
+            $cmd .= $this->padR('Cliente:', $cols - strlen($clienteVal)) . $clienteVal . "\n";
 
-            $dataVenda = $preVenda->created_at ? \Carbon\Carbon::parse($preVenda->created_at)->format('d/m/Y H:i') : date('d/m/Y H:i');
-            $numVenda  = 'PRE-VENDA N. ' . str_pad($preVenda->id, 6, '0', STR_PAD_LEFT);
-            $cmd .= $this->padR($dataVenda, $cols - strlen($numVenda)) . $numVenda . "\n";
-            if ($preVenda->codigo) {
-                $cmd .= "CODIGO: #" . $preVenda->codigo . "\n";
-            }
-            $cmd .= str_repeat('-', $cols) . "\n";
-
-            // ── 4. CABEÇALHO DA TABELA DE ITENS ───────────────────────────
-            if ($cols >= 48) {
-                $cCod   = 6;
-                $cDesc  = 16;
-                $cQtde  = 4;
-                $cUN    = 3;
-                $cUnit  = 9;
-                $cTotal = 10;
-            } else {
-                $cCod   = 4;
-                $cDesc  = 9;
-                $cQtde  = 3;
-                $cUN    = 2;
-                $cUnit  = 7;
-                $cTotal = 7;
+            $vendedor = $preVenda->vendedor ? $preVenda->vendedor->nome : null;
+            if ($vendedor) {
+                $vendConv = iconv('UTF-8', 'CP850//TRANSLIT//IGNORE', $vendedor);
+                $vendVal  = $this->truncate($vendConv, $cols - 11);
+                $cmd .= $this->padR('Vendedor:', $cols - strlen($vendVal)) . $vendVal . "\n";
             }
 
+            $cmd .= $sep;
+
+            // ── 3. ITENS (Layout limpo em 2 linhas por item) ──────────────
             $cmd .= "\x1B\x45\x01"; // Negrito ON
-            $cmd .= $this->padR('Codigo', $cCod)
-                  . $this->padR('Descricao', $cDesc)
-                  . $this->padL('Qtde', $cQtde)
-                  . $this->padL('UN', $cUN)
-                  . $this->padL('VlUnit', $cUnit)
-                  . $this->padL('VlTotal', $cTotal) . "\n";
+            $cmd .= $this->padR('ITEM / DESCRICAO', $cols - 8) . $this->padL('TOTAL', 8) . "\n";
             $cmd .= "\x1B\x45\x00"; // Negrito OFF
-            $cmd .= str_repeat('-', $cols) . "\n";
 
-            // ── 5. ITENS DA PRÉ-VENDA ─────────────────────────────────────
             $totalItens = 0;
             foreach ($preVenda->itens as $item) {
                 $totalItens++;
                 $nome    = $item->produto ? $item->produto->nome : ($item->descricao() ?? 'Item ' . $item->produto_id);
-                $unidade = $item->produto ? ($item->produto->unidade ?? 'UN') : 'UN';
-                $nomeConv = iconv('UTF-8', 'CP850//TRANSLIT//IGNORE', mb_strtoupper($nome));
+                $unidade = mb_strtoupper($item->produto ? ($item->produto->unidade ?? 'UN') : 'UN');
+                $nomeConv = iconv('UTF-8', 'CP850//TRANSLIT//IGNORE', $nome);
 
+                $qtdDec   = ($item->quantidade == intval($item->quantidade)) ? 0 : 2;
+                $qtdStr   = number_format($item->quantidade, $qtdDec, ',', '.');
+                $unitStr  = 'R$ ' . number_format($item->valor, 2, ',', '.');
                 $subTotal = $item->quantidade * $item->valor;
-                $codStr   = $this->padR(mb_substr((string)$item->produto_id, 0, $cCod - 1), $cCod);
-                $qtdeStr  = $this->padL(number_format($item->quantidade, 0, ',', '.'), $cQtde);
-                $unStr    = $this->padL($unidade, $cUN);
-                $unitStr  = $this->padL(number_format($item->valor, 2, ',', '.'), $cUnit);
-                $totalStr = $this->padL(number_format($subTotal, 2, ',', '.'), $cTotal);
+                $totStr   = 'R$ ' . number_format($subTotal, 2, ',', '.');
 
-                $nomeT = $this->truncate($nomeConv, $cDesc);
-                $cmd .= $codStr . $this->padR($nomeT, $cDesc) . $qtdeStr . $unStr . $unitStr . $totalStr . "\n";
-
-                if (mb_strlen($nomeConv) > $cDesc) {
-                    $resto = trim(mb_substr($nomeConv, $cDesc - 1));
-                    if ($resto) {
-                        $cmd .= str_repeat(' ', $cCod) . $this->truncate($resto, $cDesc) . "\n";
-                    }
+                // Linha 1: Código + Descrição (com quebra limpa se passar da largura)
+                $linhaDesc = $item->produto_id . '  ' . $nomeConv;
+                foreach (explode("\n", wordwrap($linhaDesc, $cols, "\n", true)) as $lDesc) {
+                    $cmd .= $lDesc . "\n";
                 }
+
+                // Linha 2: Qtd UN x R$ Unit (esq) | R$ Subtotal (dir)
+                $esqItem = $qtdStr . ' ' . $unidade . ' x ' . $unitStr;
+                $espaco  = max(1, $cols - strlen($esqItem) - strlen($totStr));
+                $cmd .= $esqItem . str_repeat(' ', $espaco) . $totStr . "\n";
             }
 
-            $cmd .= str_repeat('-', $cols) . "\n";
+            $cmd .= $sep;
 
-            // ── 6. TOTAIS ─────────────────────────────────────────────────
-            $cmd .= $this->padR('Qtde total de itens', $labelCol)
-                  . $this->padL((string)$totalItens, $valueCol) . "\n";
-
+            // ── 4. TOTAIS ─────────────────────────────────────────────────
             $subtotalSoma = $preVenda->valor_total + ($preVenda->desconto ?? 0) - ($preVenda->acrescimo ?? 0);
-            $cmd .= $this->padR('Valor Total R$', $labelCol)
-                  . $this->padL(number_format($subtotalSoma, 2, ',', '.'), $valueCol) . "\n";
+
+            $cmd .= $this->padR('Qtde. de itens', $labelCol)
+                  . $this->padL((string)$totalItens, $valueCol) . "\n";
+            $cmd .= $this->padR('Subtotal', $labelCol)
+                  . $this->padL('R$ ' . number_format($subtotalSoma, 2, ',', '.'), $valueCol) . "\n";
 
             if (($preVenda->desconto ?? 0) > 0) {
-                $cmd .= $this->padR('Desconto R$', $labelCol)
-                      . $this->padL(number_format($preVenda->desconto, 2, ',', '.'), $valueCol) . "\n";
+                $cmd .= $this->padR('Desconto', $labelCol)
+                      . $this->padL('- R$ ' . number_format($preVenda->desconto, 2, ',', '.'), $valueCol) . "\n";
             }
             if (($preVenda->acrescimo ?? 0) > 0) {
-                $cmd .= $this->padR('Acrescimo R$', $labelCol)
-                      . $this->padL(number_format($preVenda->acrescimo, 2, ',', '.'), $valueCol) . "\n";
+                $cmd .= $this->padR('Acrescimo', $labelCol)
+                      . $this->padL('+ R$ ' . number_format($preVenda->acrescimo, 2, ',', '.'), $valueCol) . "\n";
             }
 
-            $cmd .= str_repeat('-', $cols) . "\n";
             $cmd .= "\x1B\x45\x01"; // Negrito ON
-            $cmd .= $this->padR('Total da Pre-Venda R$', $labelCol)
-                  . $this->padL(number_format($preVenda->valor_total, 2, ',', '.'), $valueCol) . "\n";
+            $cmd .= $this->padR('TOTAL', $labelCol)
+                  . $this->padL('R$ ' . number_format($preVenda->valor_total, 2, ',', '.'), $valueCol) . "\n";
             $cmd .= "\x1B\x45\x00"; // Negrito OFF
 
-            $cmd .= str_repeat('-', $cols) . "\n";
+            $cmd .= $sep;
 
-            // ── 7. FORMAS DE PAGAMENTO ────────────────────────────────────
-            $cmd .= "\x1B\x45\x01"; // Negrito ON
-            $cmd .= $this->padR('FORMA PAGAMENTO', $labelCol)
-                  . $this->padL('VALOR PREVISTO', $valueCol) . "\n";
-            $cmd .= "\x1B\x45\x00"; // Negrito OFF
-
-            if (sizeof($preVenda->fatura) > 0) {
+            // ── 5. PAGAMENTO ──────────────────────────────────────────────
+            if (sizeof($preVenda->fatura) > 1) {
+                $cmd .= "\x1B\x45\x01";
+                $cmd .= $this->padR('Pagamento', $labelCol) . $this->padL('Valor', $valueCol) . "\n";
+                $cmd .= "\x1B\x45\x00";
                 foreach ($preVenda->fatura as $f) {
-                    $tipoPag = \App\Models\Nfce::getTipoPagamento($f->tipo_pagamento) ?? $f->tipo_pagamento;
-                    $tipoPag = iconv('UTF-8', 'CP850//TRANSLIT//IGNORE', $tipoPag);
-                    $cmd .= $this->padR($tipoPag, $labelCol)
-                          . $this->padL(number_format($f->valor_parcela ?? $f->valor, 2, ',', '.'), $valueCol) . "\n";
+                    $tipoPag = iconv('UTF-8', 'CP850//TRANSLIT//IGNORE', $shortPag($f->tipo_pagamento));
+                    $dtPag   = \Carbon\Carbon::parse($f->vencimento ?? ($f->data_vencimento ?? $f->created_at))->format('d/m/Y');
+                    $esqPag  = $this->truncate($tipoPag . ' (' . $dtPag . ')', $labelCol);
+                    $valPag  = 'R$ ' . number_format($f->valor_parcela ?? $f->valor, 2, ',', '.');
+                    $cmd .= $this->padR($esqPag, $labelCol) . $this->padL($valPag, $valueCol) . "\n";
                 }
             } else {
-                $tipoPag  = $preVenda->tipo_pagamento ? (\App\Models\Nfce::getTipoPagamento($preVenda->tipo_pagamento) ?? 'Dinheiro') : 'Dinheiro';
-                $tipoPag  = iconv('UTF-8', 'CP850//TRANSLIT//IGNORE', $tipoPag);
-                $cmd .= $this->padR($tipoPag, $labelCol)
-                      . $this->padL(number_format($preVenda->valor_total, 2, ',', '.'), $valueCol) . "\n";
+                $fatUnica = sizeof($preVenda->fatura) === 1 ? $preVenda->fatura->first() : null;
+                $tipoPag  = iconv('UTF-8', 'CP850//TRANSLIT//IGNORE', $shortPag($fatUnica ? $fatUnica->tipo_pagamento : $preVenda->tipo_pagamento));
+                $dtPag    = \Carbon\Carbon::parse($fatUnica ? ($fatUnica->vencimento ?? ($fatUnica->data_vencimento ?? $fatUnica->created_at)) : $preVenda->created_at)->format('d/m/Y');
+                $valPag   = 'R$ ' . number_format($fatUnica ? ($fatUnica->valor_parcela ?? $fatUnica->valor) : $preVenda->valor_total, 2, ',', '.');
+
+                $cmd .= $this->padR('Pagamento', $cols - strlen($tipoPag)) . $tipoPag . "\n";
+                $cmd .= $this->padR('Data', $cols - strlen($dtPag)) . $dtPag . "\n";
+                $cmd .= $this->padR('Valor', $cols - strlen($valPag)) . $valPag . "\n";
             }
 
-            $cmd .= str_repeat('-', $cols) . "\n";
-
-            // ── 8. VENDEDOR ───────────────────────────────────────────────
-            $vendedor = $preVenda->vendedor ? $preVenda->vendedor->nome : null;
-            if ($vendedor) {
-                $cmd .= 'VENDEDOR(A): ' . iconv('UTF-8', 'CP850//TRANSLIT//IGNORE', $vendedor) . "\n";
-                $cmd .= str_repeat('-', $cols) . "\n";
+            if (!empty($preVenda->observacao)) {
+                $obsStr = iconv('UTF-8', 'CP850//TRANSLIT//IGNORE', 'Obs.: ' . $preVenda->observacao);
+                foreach (explode("\n", wordwrap($obsStr, $cols, "\n", true)) as $lObs) {
+                    $cmd .= $lObs . "\n";
+                }
             }
 
-            // ── 9. RODAPÉ / TERMO ─────────────────────────────────────────
+            $cmd .= $sep;
+
+            // ── 6. RODAPÉ / TERMO E ASSINATURA ────────────────────────────
             $cmd .= "\x1B\x61\x01"; // Centralizar
             $cmd .= "Recebi a(s) mercadoria(s) acima descrita(s),\n";
-            $cmd .= "concordando plenamente com os prazos e condicoes de\n";
+            $cmd .= "concordando com os prazos e condicoes de\n";
             $cmd .= "garantia.\n\n\n";
-            $cmd .= "__________________________________________\n";
-            $cmd .= "ASSINATURA DO CLIENTE\n\n";
+            $cmd .= str_repeat('_', min(36, $cols - 4)) . "\n";
+            $cmd .= "Assinatura do cliente\n\n";
             $cmd .= "\x1B\x45\x01"; // Negrito ON
-            $cmd .= "* OBRIGADO E VOLTE SEMPRE *\n";
+            $cmd .= "Obrigado e volte sempre!\n";
             $cmd .= "\x1B\x45\x00"; // Negrito OFF
             $cmd .= "\x1B\x61\x00"; // Esquerda
 

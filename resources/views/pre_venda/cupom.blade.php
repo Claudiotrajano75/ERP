@@ -1,18 +1,23 @@
 <!DOCTYPE html>
-<html>
+<html lang="pt-BR">
 <head>
     <meta charset="utf-8">
-    <title>Comprovante de Pré-Venda #{{ $item->codigo }}</title>
+    <title>Pré-Venda Nº {{ str_pad($item->id, 6, '0', STR_PAD_LEFT) }}</title>
     <style>
         @page {
-            margin: 10px 10px 0px 10px !important;
-            padding: 0px !important;
+            margin: 10px 10px 8px 10px !important;
+            padding: 0 !important;
+        }
+        * {
+            box-sizing: border-box;
         }
         body {
-            font-family: 'Courier New', Courier, monospace;
-            font-size: 8px; 
-            margin: 0px;
-            padding: 0px;
+            font-family: 'DejaVu Sans', Helvetica, Arial, sans-serif;
+            font-size: 8.5px;
+            line-height: 1.35;
+            color: #111;
+            margin: 0;
+            padding: 0;
             width: 100%;
         }
         .text-center { text-align: center; }
@@ -20,240 +25,410 @@
         .text-left { text-align: left; }
         .bold { font-weight: bold; }
         .uppercase { text-transform: uppercase; }
-        
-        .line {
-            border-bottom: 1px dashed #000;
+        .muted { color: #444; }
+
+        .divider {
+            border: 0;
+            border-top: 1px solid #000;
+            margin: 7px 0;
+            width: 100%;
+        }
+        .divider-light {
+            border: 0;
+            border-top: 1px solid #ccc;
             margin: 4px 0;
             width: 100%;
         }
-        
+
+        /* Cabeçalho Emitente */
+        .emitente-fantasia {
+            font-size: 13px;
+            font-weight: bold;
+            text-transform: uppercase;
+            letter-spacing: 0.4px;
+            margin-bottom: 2px;
+        }
+        .emitente-razao {
+            font-size: 8.5px;
+            text-transform: uppercase;
+            margin-bottom: 2px;
+        }
+        .emitente-info {
+            font-size: 7.8px;
+            line-height: 1.4;
+            color: #222;
+        }
+
+        /* Título Pré-Venda */
+        .doc-title {
+            font-size: 10.5px;
+            font-weight: bold;
+            text-align: center;
+            letter-spacing: 0.3px;
+            margin: 2px 0 5px 0;
+        }
+        .doc-code {
+            font-size: 7.2px;
+            color: #555;
+            text-align: center;
+            margin-top: -3px;
+            margin-bottom: 5px;
+        }
+
+        /* Tabelas chave/valor */
         table {
             width: 100%;
             border-collapse: collapse;
-            table-layout: fixed;
         }
-        
         td, th {
-            padding: 1px;
+            padding: 1.5px 0;
+            vertical-align: top;
         }
 
-        .items-header {
-            border-bottom: 1px solid #000;
-            border-top: 1px solid #000;
+        .kv-table td.kv-label {
+            text-align: left;
+            color: #333;
+            width: 40%;
+        }
+        .kv-table td.kv-value {
+            text-align: right;
+            color: #111;
+            width: 60%;
+        }
+
+        /* Itens (layout limpo em 2 linhas) */
+        .items-head {
+            font-size: 7.8px;
             font-weight: bold;
-            margin-bottom: 5px;
+            text-transform: uppercase;
+            letter-spacing: 0.2px;
+            padding-bottom: 4px;
+            border-bottom: 1px solid #bbb;
         }
-        
-        .totals {
-            margin-top: 5px;
+        .item-block {
+            padding: 4px 0;
         }
-        
-        .footer {
-            margin-top: 20px;
+        .item-line-1 {
+            font-size: 8.3px;
+            line-height: 1.3;
+            color: #111;
+            word-wrap: break-word;
+        }
+        .item-code {
+            font-weight: bold;
+            margin-right: 4px;
+        }
+        .item-line-2 {
+            font-size: 7.8px;
+            color: #333;
+            margin-top: 1px;
+        }
+        .item-subtotal {
+            font-size: 8.5px;
+            font-weight: bold;
+            color: #111;
+            text-align: right;
+            white-space: nowrap;
+        }
+
+        /* Totais */
+        .total-final-row td {
+            padding-top: 5px;
+            font-size: 11px;
+            font-weight: bold;
+            color: #000;
+        }
+
+        /* Rodapé */
+        .termo {
+            font-size: 7.5px;
+            line-height: 1.4;
+            color: #222;
+            text-align: center;
+            margin-top: 4px;
+            padding: 0 4px;
+        }
+        .assinatura-box {
+            margin-top: 26px;
             text-align: center;
         }
-
-        .barcode {
+        .assinatura-linha {
+            border-top: 1px solid #000;
+            width: 82%;
+            margin: 0 auto 4px auto;
+        }
+        .assinatura-label {
+            font-size: 7.5px;
+            color: #333;
+        }
+        .agradecimento {
             margin-top: 10px;
             text-align: center;
+            font-size: 8.8px;
+            font-weight: bold;
+            color: #000;
+        }
+        .obs-box {
+            font-size: 7.5px;
+            color: #333;
+            margin-top: 4px;
+            word-wrap: break-word;
         }
     </style>
 </head>
 <body>
+    @php
+        $formatDoc = function ($doc) {
+            $digits = preg_replace('/\D/', '', (string) $doc);
+            if (strlen($digits) === 14) {
+                return preg_replace('/(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})/', '$1.$2.$3/$4-$5', $digits);
+            }
+            if (strlen($digits) === 11) {
+                return preg_replace('/(\d{3})(\d{3})(\d{3})(\d{2})/', '$1.$2.$3-$4', $digits);
+            }
+            return $doc;
+        };
+
+        $shortTipoPagamento = function ($codigo) {
+            $nome = $codigo ? \App\Models\Nfce::getTipoPagamento($codigo) : 'Dinheiro';
+            if (!$nome) {
+                return 'Dinheiro';
+            }
+            $upper = mb_strtoupper($nome, 'UTF-8');
+            if (str_contains($upper, 'PIX')) {
+                return 'PIX';
+            }
+            if (str_contains($upper, 'CRÉDITO') || str_contains($upper, 'CREDITO')) {
+                return 'Cartão de Crédito';
+            }
+            if (str_contains($upper, 'DÉBITO') || str_contains($upper, 'DEBITO')) {
+                return 'Cartão de Débito';
+            }
+            if (str_contains($upper, 'DINHEIRO')) {
+                return 'Dinheiro';
+            }
+            if (str_contains($upper, 'BOLETO')) {
+                return 'Boleto Bancário';
+            }
+            if (str_contains($upper, 'TRANSFERÊNCIA') || str_contains($upper, 'TRANSFERENCIA')) {
+                return 'Transferência';
+            }
+            return $nome;
+        };
+
+        $enderecoPartes = [];
+        if (!empty($config->rua)) {
+            $linhaRua = trim($config->rua . (!empty($config->numero) ? ', ' . $config->numero : ''));
+            if (!empty($config->bairro)) {
+                $linhaRua .= ' - ' . $config->bairro;
+            }
+            $enderecoPartes[] = $linhaRua;
+        }
+        if ($config->cidade) {
+            $enderecoPartes[] = $config->cidade->nome . '/' . $config->cidade->uf;
+        }
+        $enderecoLinha = implode(' - ', $enderecoPartes);
+
+        $telefoneEmitente = $config->celular ?: ($config->telefone ?? null);
+        $clienteNome = $item->cliente ? ($item->cliente->razao_social ?: $item->cliente->nome) : ($item->nome ?: 'Consumidor Final');
+        $clienteDoc = ($item->cliente && $item->cliente->cpf_cnpj) ? $item->cliente->cpf_cnpj : ($item->cpf ?: null);
+        $vendedorNome = $item->vendedor ? $item->vendedor->nome : null;
+
+        $totalItensCount = count($item->itens);
+        $subtotalSoma = $item->valor_total + ($item->desconto ?? 0) - ($item->acrescimo ?? 0);
+    @endphp
 
     @if (session()->has('flash_success'))
-        <div style="text-align:center; margin-bottom:6px; padding:4px 6px; background:#d4edda; border-radius:3px; font-size:9px; font-weight:bold; color:#155724;">
+        <div style="text-align:center; margin-bottom:6px; padding:4px 6px; background:#d4edda; border-radius:3px; font-size:8.5px; font-weight:bold; color:#155724;">
             {{ session()->get('flash_success') }}
         </div>
     @endif
 
-    <!-- Cabeçalho Emitente -->
-    <div class="text-center bold uppercase" style="font-size: 14px;">
-        {{ $config->nome_fantasia ?: $config->nome }}
-    </div>
-    @if($config->nome_fantasia && $config->nome && ($config->nome_fantasia !== $config->nome))
-    <div class="text-center uppercase" style="font-size: 10px;">
-        {{ $config->nome }}
-    </div>
-    @endif
+    <!-- 1. Cabeçalho Emitente -->
     <div class="text-center">
-        @if($config->rua)
-            {{ $config->rua }}, {{ $config->numero }} - {{ $config->bairro }}<br>
+        <div class="emitente-fantasia">
+            {{ $config->nome_fantasia ?: $config->nome }}
+        </div>
+        @if($config->nome_fantasia && $config->nome && (mb_strtoupper($config->nome_fantasia) !== mb_strtoupper($config->nome)))
+            <div class="emitente-razao">
+                {{ $config->nome }}
+            </div>
         @endif
-        @if($config->cidade)
-            {{ $config->cidade->nome }} - {{ $config->cidade->uf }}<br>
-        @endif
-        @if($config->celular)
-            Tel: {{ $config->celular }}
-        @endif
+        <div class="emitente-info">
+            @if($enderecoLinha)
+                {{ $enderecoLinha }}<br>
+            @endif
+            @if($telefoneEmitente)
+                Tel: {{ $telefoneEmitente }}<br>
+            @endif
+            CNPJ: {{ $formatDoc($config->cpf_cnpj) }}
+            @if($config->ie)
+                &nbsp;&nbsp;IE: {{ $config->ie }}
+            @endif
+        </div>
     </div>
-    
-    <div class="line"></div>
-    
-    <div>
-        CNPJ: {{ $config->cpf_cnpj }} 
-        @if($config->ie)
-            <span style="float: right;">IE: {{ $config->ie }}</span>
-        @endif
-    </div>
-    
-    <div class="line"></div>
-    
-    <div>
-        CLIENTE: {{ $item->cliente ? $item->cliente->razao_social : ($item->nome ?: 'Consumidor Final') }}
-        @if($item->cliente && $item->cliente->cpf_cnpj)
-            <br>CPF/CNPJ: {{ $item->cliente->cpf_cnpj }}
-        @elseif($item->cpf)
-            <br>CPF: {{ $item->cpf }}
-        @endif
-    </div>
-    
-    <div class="line"></div>
-    
-    <div>
-        {{ \Carbon\Carbon::parse($item->created_at)->format('d/m/Y H:i') }}
-        <span style="float: right;">PRÉ-VENDA Nº {{ str_pad($item->id, 6, '0', STR_PAD_LEFT) }}</span>
+
+    <hr class="divider">
+
+    <!-- 2. Identificação da Pré-Venda -->
+    <div class="doc-title">
+        PRÉ-VENDA Nº {{ str_pad($item->id, 6, '0', STR_PAD_LEFT) }}
     </div>
     @if($item->codigo)
-    <div style="font-size: 7.5px; color: #333;">
-        CÓDIGO: #{{ $item->codigo }}
-    </div>
+        <div class="doc-code">Código: #{{ $item->codigo }}</div>
     @endif
 
-    <div class="line"></div>
-
-    <!-- Tabela de Itens (Padronizada em 6 Colunas idêntica ao PDV) -->
-    <table style="width: 100%; border-collapse: collapse;">
-        <thead>
-            <tr style="border-bottom: 1px solid #000;">
-                <th class="text-left" style="width: 14%;">CÓDIGO</th>
-                <th class="text-left" style="width: 36%;">DESCRIÇÃO</th>
-                <th class="text-right" style="width: 11%;">QTDE</th>
-                <th class="text-right" style="width: 9%;">UN</th>
-                <th class="text-right" style="width: 15%;">VL UNIT</th>
-                <th class="text-right" style="width: 15%;">VL TOTAL</th>
-            </tr>
-        </thead>
-        <tbody>
-            @php $totalItensCount = 0; @endphp
-            @foreach($item->itens as $i)
-                @php
-                    $totalItensCount++;
-                    $unidade = $i->produto ? ($i->produto->unidade ?? 'UN') : 'UN';
-                    $subTotal = $i->quantidade * $i->valor;
-                @endphp
-                <tr>
-                    <td class="text-left" valign="top">{{ $i->produto_id }}</td>
-                    <td class="text-left uppercase" valign="top">{{ $i->produto ? $i->produto->nome : ($i->descricao() ?? 'Item ' . $i->produto_id) }}</td>
-                    <td class="text-right" valign="top">{{ number_format($i->quantidade, ($i->quantidade == intval($i->quantidade) ? 0 : 2), ',', '.') }}</td>
-                    <td class="text-right uppercase" valign="top">{{ $unidade }}</td>
-                    <td class="text-right" valign="top">{{ number_format($i->valor, 2, ',', '.') }}</td>
-                    <td class="text-right bold" valign="top">{{ number_format($subTotal, 2, ',', '.') }}</td>
-                </tr>
-            @endforeach
-        </tbody>
-    </table>
-
-    <div class="line"></div>
-
-    <!-- Totais -->
-    @php
-        $subtotalSoma = $item->valor_total + ($item->desconto ?? 0) - ($item->acrescimo ?? 0);
-    @endphp
-    <table class="totals" style="width: 100%;">
+    <table class="kv-table">
         <tr>
-            <td>Qtde total de itens</td>
-            <td class="text-right">{{ $totalItensCount }}</td>
+            <td class="kv-label">Data: {{ \Carbon\Carbon::parse($item->created_at)->format('d/m/Y') }}</td>
+            <td class="kv-value">{{ \Carbon\Carbon::parse($item->created_at)->format('H:i') }}</td>
         </tr>
         <tr>
-            <td>Valor Total R$</td>
-            <td class="text-right">{{ number_format($subtotalSoma, 2, ',', '.') }}</td>
+            <td class="kv-label">Cliente:</td>
+            <td class="kv-value bold">{{ $clienteNome }}</td>
+        </tr>
+        @if($clienteDoc)
+        <tr>
+            <td class="kv-label">CPF/CNPJ:</td>
+            <td class="kv-value">{{ $formatDoc($clienteDoc) }}</td>
+        </tr>
+        @endif
+        @if($vendedorNome)
+        <tr>
+            <td class="kv-label">Vendedor:</td>
+            <td class="kv-value">{{ $vendedorNome }}</td>
+        </tr>
+        @endif
+    </table>
+
+    <hr class="divider">
+
+    <!-- 3. Itens (2 linhas limpas por item) -->
+    <table>
+        <tr>
+            <th class="items-head text-left">ITEM / DESCRIÇÃO</th>
+            <th class="items-head text-right" style="width: 30%;">TOTAL</th>
+        </tr>
+    </table>
+
+    @foreach($item->itens as $i)
+        @php
+            $unidade = $i->produto ? ($i->produto->unidade ?? 'UN') : 'UN';
+            $descricao = $i->produto ? $i->produto->nome : ($i->descricao() ?? 'Item ' . $i->produto_id);
+            $qtdFormatada = number_format($i->quantidade, ($i->quantidade == intval($i->quantidade) ? 0 : 2), ',', '.');
+            $subTotal = $i->quantidade * $i->valor;
+        @endphp
+        <div class="item-block">
+            <div class="item-line-1">
+                <span class="item-code">{{ $i->produto_id }}</span>{{ $descricao }}
+            </div>
+            <table>
+                <tr>
+                    <td class="item-line-2 text-left">
+                        {{ $qtdFormatada }} {{ mb_strtoupper($unidade) }} x R$ {{ number_format($i->valor, 2, ',', '.') }}
+                    </td>
+                    <td class="item-subtotal">
+                        R$ {{ number_format($subTotal, 2, ',', '.') }}
+                    </td>
+                </tr>
+            </table>
+        </div>
+    @endforeach
+
+    <hr class="divider">
+
+    <!-- 4. Totais -->
+    <table class="kv-table">
+        <tr>
+            <td class="kv-label">Qtde. de itens</td>
+            <td class="kv-value">{{ $totalItensCount }}</td>
+        </tr>
+        <tr>
+            <td class="kv-label">Subtotal</td>
+            <td class="kv-value">R$ {{ number_format($subtotalSoma, 2, ',', '.') }}</td>
         </tr>
         @if(($item->desconto ?? 0) > 0)
         <tr>
-            <td>Desconto R$</td>
-            <td class="text-right">-{{ number_format($item->desconto, 2, ',', '.') }}</td>
+            <td class="kv-label">Desconto</td>
+            <td class="kv-value">- R$ {{ number_format($item->desconto, 2, ',', '.') }}</td>
         </tr>
         @endif
         @if(($item->acrescimo ?? 0) > 0)
         <tr>
-            <td>Acréscimo R$</td>
-            <td class="text-right">+{{ number_format($item->acrescimo, 2, ',', '.') }}</td>
+            <td class="kv-label">Acréscimo</td>
+            <td class="kv-value">+ R$ {{ number_format($item->acrescimo, 2, ',', '.') }}</td>
         </tr>
         @endif
-        <tr>
-            <td class="bold">Total da Pré-Venda R$</td>
-            <td class="text-right bold">{{ number_format($item->valor_total, 2, ',', '.') }}</td>
+        <tr class="total-final-row">
+            <td class="text-left">TOTAL</td>
+            <td class="text-right">R$ {{ number_format($item->valor_total, 2, ',', '.') }}</td>
         </tr>
     </table>
 
-    <br>
+    <hr class="divider">
 
-    <!-- Pagamentos / Previsão -->
-    <table style="width: 100%; border-collapse: collapse; margin-top: 5px; margin-bottom: 5px;">
-        <thead>
+    <!-- 5. Pagamento -->
+    @if(count($item->fatura) > 1)
+        <table class="kv-table">
             <tr>
-                <th class="bold text-left" style="width: 28%; padding: 1px 0;">DATA PGTO</th>
-                <th class="bold text-right" style="width: 22%; padding: 1px 0;">R$ VALOR</th>
-                <th class="bold text-right" style="width: 50%; padding: 1px 0;">TIPO PGTO</th>
+                <td class="kv-label bold" style="width: 65%;">Pagamento</td>
+                <td class="kv-value bold" style="width: 35%;">Valor</td>
             </tr>
-        </thead>
-        <tbody>
-            @if(count($item->fatura) > 0)
-                @foreach($item->fatura as $f)
+            @foreach($item->fatura as $f)
+                @php
+                    $dataPag = \Carbon\Carbon::parse($f->vencimento ?? ($f->data_vencimento ?? $f->created_at))->format('d/m/Y');
+                @endphp
                 <tr>
-                    <td class="text-left" style="padding: 1px 0; vertical-align: top;">
-                        {{ \Carbon\Carbon::parse($f->vencimento ?? ($f->data_vencimento ?? $f->created_at))->format('d/m/Y') }}
-                    </td>
-                    <td class="text-right" style="padding: 1px 0; vertical-align: top;">
-                        {{ number_format($f->valor_parcela ?? $f->valor, 2, ',', '.') }}
-                    </td>
-                    <td class="text-right uppercase" style="padding: 1px 0; vertical-align: top;">
-                        {{ \App\Models\Nfce::getTipoPagamento($f->tipo_pagamento) }}
-                    </td>
+                    <td class="kv-label" style="width: 65%;">{{ $shortTipoPagamento($f->tipo_pagamento) }} ({{ $dataPag }})</td>
+                    <td class="kv-value" style="width: 35%;">R$ {{ number_format($f->valor_parcela ?? $f->valor, 2, ',', '.') }}</td>
                 </tr>
-                @endforeach
-            @else
-                <tr>
-                    <td class="text-left" style="padding: 1px 0; vertical-align: top;">
-                        {{ \Carbon\Carbon::parse($item->created_at)->format('d/m/Y') }}
-                    </td>
-                    <td class="text-right" style="padding: 1px 0; vertical-align: top;">
-                        {{ number_format($item->valor_total, 2, ',', '.') }}
-                    </td>
-                    <td class="text-right uppercase" style="padding: 1px 0; vertical-align: top;">
-                        {{ $item->tipo_pagamento ? \App\Models\Nfce::getTipoPagamento($item->tipo_pagamento) : 'DINHEIRO' }}
-                    </td>
-                </tr>
-            @endif
-        </tbody>
-    </table>
+            @endforeach
+        </table>
+    @else
+        @php
+            $fatUnica = count($item->fatura) === 1 ? $item->fatura->first() : null;
+            $pagLabel = $shortTipoPagamento($fatUnica ? $fatUnica->tipo_pagamento : $item->tipo_pagamento);
+            $pagData  = \Carbon\Carbon::parse($fatUnica ? ($fatUnica->vencimento ?? ($fatUnica->data_vencimento ?? $fatUnica->created_at)) : $item->created_at)->format('d/m/Y');
+            $pagValor = $fatUnica ? ($fatUnica->valor_parcela ?? $fatUnica->valor) : $item->valor_total;
+        @endphp
+        <table class="kv-table">
+            <tr>
+                <td class="kv-label">Pagamento</td>
+                <td class="kv-value bold">{{ $pagLabel }}</td>
+            </tr>
+            <tr>
+                <td class="kv-label">Data</td>
+                <td class="kv-value">{{ $pagData }}</td>
+            </tr>
+            <tr>
+                <td class="kv-label">Valor</td>
+                <td class="kv-value bold">R$ {{ number_format($pagValor, 2, ',', '.') }}</td>
+            </tr>
+        </table>
+    @endif
 
-    <div class="line"></div>
-    
-    <div>
-        VENDEDOR(A): {{ $item->vendedor ? $item->vendedor->nome : '--' }}
-    </div>
+    @if(!empty($item->observacao))
+        <hr class="divider-light">
+        <div class="obs-box">
+            <span class="bold">Obs.:</span> {{ $item->observacao }}
+        </div>
+    @endif
 
-    <div class="line"></div>
+    <hr class="divider">
 
-    <div class="text-center" style="margin-top: 10px; font-size: 9px;">
+    <!-- 6. Rodapé e Assinatura -->
+    <div class="termo">
         Recebi a(s) mercadoria(s) acima descrita(s),<br>
-        concordando plenamente com os prazos e condições de<br>
-        garantia.
+        concordando com os prazos e condições de garantia.
     </div>
 
-    <br><br><br>
-    
-    <div class="text-center">
-        __________________________________________<br>
-        ASSINATURA DO CLIENTE
+    <div class="assinatura-box">
+        <div class="assinatura-linha"></div>
+        <div class="assinatura-label">Assinatura do cliente</div>
     </div>
 
-    <br>
-
-    <div class="text-center bold">
-        * OBRIGADO E VOLTE SEMPRE *
+    <div class="agradecimento">
+        Obrigado e volte sempre!
     </div>
 
 </body>

@@ -560,15 +560,24 @@ class PreVendaController extends Controller
         $dompdf->loadHtml($html);
         
         // Altura dinâmica segura para 1 única folha contínua (padrão 80mm / 226.77 pt)
-        // Base estrutural: cabeçalho empresa, cliente, pré-venda, totais, pagamentos, vendedor, termo e assinatura
-        $altura = 360 + (count($item->itens) * 22);
+        // Base estrutural para o novo layout limpo (2 linhas por item)
+        $altura = 365 + (count($item->itens) * 30);
 
         if (count($item->fatura) > 1) {
             $altura += (count($item->fatura) - 1) * 14;
         }
+        if (($item->desconto ?? 0) > 0) {
+            $altura += 14;
+        }
+        if (($item->acrescimo ?? 0) > 0) {
+            $altura += 14;
+        }
+        if (!empty($item->observacao)) {
+            $altura += 28;
+        }
 
-        // Folga de segurança
-        $altura += 40;
+        // Folga de segurança para evitar quebra em 2ª página
+        $altura += 25;
         
         // 80mm = ~226.77 pt
         $dompdf->setPaper([0, 0, 226.77, $altura], 'portrait'); 
